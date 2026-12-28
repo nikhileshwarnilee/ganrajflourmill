@@ -27,12 +27,12 @@ const newPassField = (required = true) =>
   );
 function loginFields() {
   const allowId =
-    portal !== "shop" || data.localLogin || (data.firstUse && id === 3);
+    portal === "shop" && (data.localLogin || (data.firstUse && id === 3));
   return (
     input(
       "email",
       allowId ? "Email or temporary ID" : "Email address",
-      allowId ? "text" : "email",
+      allowId || portal !== "shop" ? "text" : "email",
       "",
       true,
       'autocomplete="username"',
@@ -45,7 +45,7 @@ function loginFields() {
       true,
       'autocomplete="current-password"',
     ) +
-    (data.needsKey && (portal !== "shop" || id === 3)
+    (data.needsKey && portal === "shop" && id === 3
       ? input(
           "setupKey",
           "Private first-use code · temporary login only",
@@ -79,10 +79,10 @@ function accessStep(step, email = "", purpose = "") {
       input("name", "Full name") +
         input("email", "Your email", "email") +
         newPassField() +
-        "<small>The temporary ID stops working once you save. " +
+        "<small>After setup, sign in with your email address. " +
         (data.mailReady
           ? "We’ll email a code to confirm this address."
-          : "Use your own email and password next time. You’ll verify the email when the store enables SMTP.") +
+          : "You’ll verify the email when the store enables SMTP.") +
         "</small>",
       "Continue",
     );

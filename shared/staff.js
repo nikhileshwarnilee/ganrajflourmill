@@ -131,8 +131,31 @@ function sidebar() {
 function staffBar() {
   return `<div class="row bar"><b>${owner ? "Owner dashboard" : "Delivery panel"}</b>${href("account", "<i>" + esc(user.name.charAt(0)) + "</i>" + esc(user.name))}</div>`;
 }
-function staffLogin() {
+function staffLogin(activate = false) {
   const admin = portal === "owner";
+  const setup = activate && data.firstUse;
+  const title = admin ? "Admin" : "Delivery";
+  const fields = setup
+    ? hidden("email", "admin") +
+      input(
+        "password",
+        "Setup password",
+        "password",
+        "",
+        true,
+        'autocomplete="off"',
+      ) +
+      (data.needsKey
+        ? input(
+            "setupKey",
+            "Private setup code",
+            "password",
+            "",
+            true,
+            'autocomplete="off"',
+          )
+        : "")
+    : loginFields();
   document.body.className = "portal";
   document.title =
     shopName() + " · " + (admin ? "Admin" : "Delivery") + " login";
@@ -142,10 +165,12 @@ function staffLogin() {
   $("main").innerHTML = `<section class="entryCard"><div class="entryForm">
  ${brand().replace('href="#"', 'href="../"')}
  <div class="entryLabel">${icon(admin ? "All" : "truck")}${admin ? "Store management" : "Delivery team"}</div>
- <h1>${admin ? "Admin sign in" : "Delivery sign in"}</h1>
- <p>${admin ? "Manage orders, products and your delivery team." : "Use your driver email or first-use ID."}</p>
+ <h1>${title} ${setup ? "account setup" : "sign in"}</h1>
+ <p>${setup ? "Activate your account to choose your email and password." : admin ? "Manage orders, products and your delivery team." : "Sign in to view your pickups and deliveries."}</p>
  <div id="message" role="status"></div>
- ${form("login", loginFields(), "Sign in " + icon("arrow"))}${recoverLink()}
+ ${form("login", fields, (setup ? "Continue " : "Sign in ") + icon("arrow"))}
+ ${setup ? btn("Back to sign in", "staffLogin()", "link") : recoverLink()}
+ ${data.firstUse && !setup ? btn("Set up account", "staffLogin(true)", "outline") : ""}
  <div class="row entryFoot"><a href="../">${icon("back")} Shop</a></div>
  </div><div class="entryArt"><img src="${s.hero}" alt=""></div></section>`;
 }

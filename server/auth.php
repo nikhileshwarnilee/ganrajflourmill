@@ -356,9 +356,19 @@ function handleAuth($action)
         if (!$temp && localSetup() && !empty($c["local_aliases"][$role])) {
             $_POST["email"] = $c["local_aliases"][$role];
         } else {
+            if ($role !== "customer") {
+                check(
+                    $temp,
+                    "Sign in with your registered email address and password. The admin ID is only for first setup.",
+                );
+                check(
+                    !empty($_POST["setupKey"]) || localSetup(),
+                    "Choose Set up account to activate this panel.",
+                );
+            }
             check(
                 $temp && password_verify(field("password", 72), $temp["pass"]),
-                "Invalid login.",
+                "Check your setup password and try again.",
             );
             if (!localSetup()) {
                 check(

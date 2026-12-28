@@ -24,7 +24,7 @@ $base = $portal === 'shop' ? './' : '../';
 <script defer src="./tools.js?v=36"></script>
 <?php endif; ?>
 <link rel="stylesheet" href="<?= $base ?>shared/launch.css?v=36">
-<script defer src="<?= $base ?>shared/access.js?v=36"></script>
+<script defer src="<?= $base ?>shared/access.js?v=38"></script>
 <script defer src="<?= $base ?>shared/core.js?v=36"></script>
 <script defer src="<?= $base ?>shared/fields.js?v=36"></script>
 <link rel="stylesheet" href="<?= $base ?>shared/catalog.css?v=36">
@@ -43,7 +43,7 @@ $base = $portal === 'shop' ? './' : '../';
 <link rel="stylesheet" href="<?= $base ?>shared/staff.css?v=36">
 <link rel="stylesheet" href="<?= $base ?>shared/rounds.css?v=36">
 <script defer src="<?= $base ?>shared/rounds.js?v=36"></script>
-<script defer src="<?= $base ?>shared/staff.js?v=36"></script>
+<script defer src="<?= $base ?>shared/staff.js?v=38"></script>
 <?php endif; ?>
 <?php if ($portal === "owner"): ?><script defer src="./settings.js?v=36"></script><script defer src="./launch.js?v=37"></script><script defer src="./kitchen.js?v=36"></script><script defer src="./catalog.js?v=36"></script><script defer src="./records.js?v=36"></script><?php elseif($portal==="shop"): ?><script defer src="./frontend/addresses.js?v=36"></script><?php endif; ?>
 <script defer src="./<?= $script ?>?v=36"></script>
