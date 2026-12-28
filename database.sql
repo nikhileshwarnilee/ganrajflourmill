@@ -1,4 +1,6 @@
 -- Import once into an empty MySQL database. No existing tables are dropped.
+-- Fresh installs intentionally omit SMTP, payment secrets and device keys.
+-- Never reimport this file to repair an existing shop.
 SET NAMES utf8mb4;
 
 

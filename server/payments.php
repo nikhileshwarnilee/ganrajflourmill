@@ -10,13 +10,13 @@ function paymentKey()
     );
     return $key;
 }
-function sealCredentials($secrets)
+function sealCredentials($secrets, $key = null)
 {
     $nonce = random_bytes(12);
     $cipher = openssl_encrypt(
         json_encode($secrets, JSON_THROW_ON_ERROR),
         "aes-256-gcm",
-        paymentKey(),
+        $key ?? paymentKey(),
         OPENSSL_RAW_DATA,
         $nonce,
         $tag,
@@ -42,13 +42,17 @@ function credentials($mode)
     }
     return openCredentials($value);
 }
-function openCredentials($value)
+function openCredentials($value, $key = null)
 {
     $raw = base64_decode($value, true);
+    check(
+        $raw !== false && strlen($raw) > 28,
+        "Stored credentials are incomplete.",
+    );
     $json = openssl_decrypt(
         substr($raw, 28),
         "aes-256-gcm",
-        paymentKey(),
+        $key ?? paymentKey(),
         OPENSSL_RAW_DATA,
         substr($raw, 0, 12),
         substr($raw, 12, 16),

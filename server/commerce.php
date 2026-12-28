@@ -423,7 +423,7 @@ function drainNotices($limit = 8)
             ) {
                 if ($j["channel"] === "Mail" && $j["verified"] && $j["email"]) {
                     $smtp = smtpSettings();
-                    check($smtp, "SMTP unavailable.");
+                    check($smtp && empty($smtp["hostingMail"]), "SMTP unavailable.");
                     sendStoreMail(
                         $smtp,
                         $j["email"],

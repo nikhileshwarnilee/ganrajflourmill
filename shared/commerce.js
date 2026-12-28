@@ -88,7 +88,7 @@ function noticeSettings() {
       ) +
         panel(
           "Email alerts",
-          `<p>${data.mailReady ? "SMTP active" : "Activate Email & SMTP to start sending."} Emails go to verified account addresses. Guest orders use the in-app inbox.</p>
+          `<p>${data.smtp?.hostingMail ? "Reconnect SMTP to resume email alerts." : data.mailReady ? "SMTP active" : "Activate Email & SMTP to start sending."} Emails go to verified account addresses. Guest orders use the in-app inbox.</p>
  ${tick("customerMail", "Email customers")}${tick("ownerMail", "Email the owner · " + esc(user.email))}`,
         ) +
         panel(

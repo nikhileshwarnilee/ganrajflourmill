@@ -1,4 +1,8 @@
 function launchChecklist() {
+  if (data.smtp?.hostingMail)
+    return `<section class="panel launchChecklist"><h2>Reconnect store email</h2>
+    <p>Sign-in codes are using the hosting mail service. Reconnect SMTP to resume order emails.</p>
+    ${href("smtp", "Reconnect email", "primary")}</section>`;
   if (data.sitePages.published && data.mailReady) return "";
   return `<section class="panel launchChecklist"><h2>Finish store setup</h2>
  ${!data.sitePages.published ? "<p>Replace sample contact details and approve your shop policies before opening public checkout.</p>" : ""}
@@ -14,7 +18,9 @@ function emailSettings() {
       "smtp",
       panel(
         "Outgoing mail",
-        badge(data.mailReady ? "Active" : "Not configured") +
+        (m.hostingMail
+          ? '<p role="alert">We could not read the previous SMTP settings. Enter all details again, including the app password. Your existing settings will be replaced only after you verify the new connection.</p>'
+          : badge(data.mailReady ? "Active" : "Not configured")) +
           "<p>Use a mailbox authorised to send for your shop. We’ll test these settings by emailing a code to <b>" +
           esc(user.email) +
           "</b>. Your current setup stays in place until the code is confirmed.</p>" +
@@ -34,12 +40,12 @@ function emailSettings() {
           input("username", "SMTP username", "text", m.username || "") +
           input(
             "smtpPassword",
-            data.mailReady
+            data.mailReady && !m.hostingMail
               ? "App password · blank keeps current"
               : "App password",
             "password",
             "",
-            !data.mailReady,
+            !data.mailReady || !!m.hostingMail,
             'autocomplete="new-password"',
           ) +
           "</div>",

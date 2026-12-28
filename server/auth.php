@@ -28,10 +28,71 @@ function newPassword()
     );
     return password_hash($v, PASSWORD_DEFAULT);
 }
+// For the standard cPanel layout keep the mail key outside public_html and Git.
+// Other layouts and existing settings continue to use the installation key.
+function mailStorageKey($create)
+{
+    if (basename(dirname(__DIR__)) !== "public_html") {
+        return null;
+    }
+    $file = dirname(__DIR__, 2) . "/.ganraj-mail.key";
+    if ($create && !@is_file($file)) {
+        $old = umask(0077);
+        try {
+            $handle = @fopen($file, "xb");
+        } finally {
+            umask($old);
+        }
+        if ($handle) {
+            try {
+                $key = random_bytes(32);
+                check(
+                    fwrite($handle, $key) === 32,
+                    "Cannot save the mail key.",
+                );
+            } finally {
+                fclose($handle);
+            }
+        }
+    }
+    $key = @file_get_contents($file);
+    return is_string($key) && strlen($key) === 32 ? $key : null;
+}
+function sealMailSettings($config)
+{
+    $key = mailStorageKey(true);
+    return $key
+        ? "mail1:" . sealCredentials($config, $key)
+        : sealCredentials($config);
+}
 function smtpSettings()
 {
-    $value = one("SELECT data FROM settings WHERE id=7")["data"] ?? null;
-    return $value ? openCredentials($value) : [];
+    $row = one("SELECT data FROM settings WHERE id=7");
+    if (!$row) {
+        return [];
+    }
+    try {
+        $value = (string) $row["data"];
+        if (str_starts_with($value, "mail1:")) {
+            $key = mailStorageKey(false);
+            check($key !== null);
+            $settings = openCredentials(substr($value, 6), $key);
+        } else {
+            $settings = openCredentials($value);
+        }
+        check(
+            is_array($settings) &&
+                isset(
+                    $settings["host"],
+                    $settings["password"],
+                    $settings["sender"],
+                ),
+        );
+        return $settings;
+    } catch (DomainException | JsonException $e) {
+        // A broken record must never look like a new installation with OTP disabled.
+        return ["hostingMail" => true];
+    }
 }
 function sendStoreMail($config, $email, $subject, $body)
 {
@@ -40,6 +101,21 @@ function sendStoreMail($config, $email, $subject, $body)
     require_once __DIR__ . "/../mailer/SMTP.php";
     try {
         $m = new \PHPMailer\PHPMailer\PHPMailer(true);
+        if (!empty($config["hostingMail"])) {
+            $m->isMail();
+            $m->CharSet = "UTF-8";
+            $host = gethostname();
+            $from = "noreply@" . $host;
+            if (!filter_var($from, FILTER_VALIDATE_EMAIL)) {
+                $from = ini_get("sendmail_from");
+            }
+            $m->setFrom($from, "Store verification", false);
+            $m->addAddress($email);
+            $m->Subject = $subject;
+            $m->Body = $body;
+            $m->send();
+            return;
+        }
         $m->isSMTP();
         $m->Timeout = 12;
         $m->Timelimit = 20;
@@ -59,6 +135,11 @@ function sendStoreMail($config, $email, $subject, $body)
         $m->Body = $body;
         $m->send();
     } catch (Throwable $e) {
+        if (!empty($config["hostingMail"])) {
+            throw new DomainException(
+                "Verification email is unavailable. The store owner needs to restore email delivery on the hosting account.",
+            );
+        }
         throw new DomainException(
             "Email could not be sent. Check the SMTP host, TLS port, sender and app password or contact the shop.",
         );
@@ -146,7 +227,7 @@ function configureSmtp()
             "action" => "smtp",
             "id" => $me["id"],
             "email" => $me["email"],
-            "config" => sealCredentials($config),
+            "config" => sealMailSettings($config),
         ],
         $config,
     );
