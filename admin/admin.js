@@ -194,7 +194,7 @@ function appearance() {
     back("settings", "Store settings") +
     head(
       "Brand & colours",
-      '<a class="outline" href="../frontend/" target="_blank" rel="noopener">View shop ' +
+      '<a class="outline" href="../" target="_blank" rel="noopener">View shop ' +
         icon("arrow") +
         "</a>",
     ) +

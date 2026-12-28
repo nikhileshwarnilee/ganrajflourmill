@@ -307,7 +307,7 @@ async function syncTimingView() {
     render();
     for (const [key, v] of filters)
       if (v !== undefined && $("#" + key)) $("#" + key).value = v;
-    if ($("#urgency")) filterOrders();
+    if ($("#orders") && $("#status")) filterOrders();
     if ($("#filteredBoard")) filterBoard();
     window.scrollTo(0, position);
   } catch {

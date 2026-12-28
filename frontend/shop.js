@@ -87,6 +87,12 @@ function grid() {
   $("#results").textContent =
     filtered.length + " item" + (filtered.length === 1 ? "" : "s");
   $("#cards").innerHTML =
+    (!list.length && route === "shop"
+      ? empty(
+          "Our catalogue is coming soon",
+          "Please check back for products and prices.",
+        )
+      : "") ||
     filtered.map((k) => `<article id="p${k}">${card(k)}</article>`).join("") ||
     empty(
       route === "saved" ? "No matching favourites" : "No products found",
@@ -282,7 +288,7 @@ function auth() {
     '<div class="narrow">' +
     panel(
       reg ? "Create account" : "Sign in",
-      !data.mailReady
+      !data.mailReady && (reg || !data.localLogin)
         ? "<p>Email sign-in will be available when the shop activates email. You can still order as a guest.</p>" +
             href(id === 1 ? "checkout" : "", "Continue as guest", "primary")
         : form(
@@ -295,13 +301,17 @@ function auth() {
             reg ? "Create account" : "Sign in",
           ) +
             (reg ? "" : recoverLink()) +
-            "<p>" +
-            href(
-              (reg ? "login" : "register") + suffix,
-              reg ? "Already registered? Sign in" : "New here? Create account",
-              "link",
-            ) +
-            "</p>",
+            (data.mailReady
+              ? "<p>" +
+                href(
+                  (reg ? "login" : "register") + suffix,
+                  reg
+                    ? "Already registered? Sign in"
+                    : "New here? Create account",
+                  "link",
+                ) +
+                "</p>"
+              : ""),
     ) +
     (user.role === "guest"
       ? "<p>Save your guest order number before signing in. Guest orders are available only in this session.</p>"
@@ -320,7 +330,7 @@ async function pay(oid) {
     amount: opts.amount,
     currency: "INR",
     name: shopName(),
-    callback_url: new URL("../api.php?a=return", location.href).href,
+    callback_url: new URL("./api.php?a=return", location.href).href,
     cancel_url: new URL("./#order/" + oid, location.href).href,
     "prefill[contact]": data.orders.find((o) => o.id == oid).phone,
   };

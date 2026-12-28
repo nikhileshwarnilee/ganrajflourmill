@@ -1826,3 +1826,7 @@ form[data-action="status"] button {
     object-position: 87% center;
   }
 }
+
+.customerFilters { display:flex; flex-wrap:wrap; gap:12px; margin:16px 0 }
+.customerFilters input { flex:2 1 240px }
+.customerFilters select { flex:1 1 190px }

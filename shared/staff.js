@@ -140,13 +140,13 @@ function staffLogin() {
   $("footer").innerHTML = "";
   $("main").className = "entry";
   $("main").innerHTML = `<section class="entryCard"><div class="entryForm">
- ${brand().replace('href="#"', 'href="../frontend/"')}
+ ${brand().replace('href="#"', 'href="../"')}
  <div class="entryLabel">${icon(admin ? "All" : "truck")}${admin ? "Store management" : "Delivery team"}</div>
  <h1>${admin ? "Admin sign in" : "Delivery sign in"}</h1>
  <p>${admin ? "Manage orders, products and your delivery team." : "Use your driver email or first-use ID."}</p>
  <div id="message" role="status"></div>
  ${form("login", loginFields(), "Sign in " + icon("arrow"))}${recoverLink()}
- <div class="row entryFoot"><a href="../frontend/">${icon("back")} Shop</a><a href="../${admin ? "delivery" : "admin"}/">${admin ? "Delivery" : "Admin"} login</a></div>
+ <div class="row entryFoot"><a href="../">${icon("back")} Shop</a></div>
  </div><div class="entryArt"><img src="${s.hero}" alt=""></div></section>`;
 }
 const collected = () => [

@@ -52,7 +52,7 @@ function upiView(o) {
         o.id +
         "000 as a test reference.</p>"
       : "") +
-      `<div class="payBox">${u.qr ? `<img src="../${esc(u.qr)}" alt="Store UPI QR code">` : ""}<div>
+      `<div class="payBox">${u.qr ? `<img src="${siteRoot}${esc(u.qr)}" alt="Store UPI QR code">` : ""}<div>
  ${u.upiId ? `<p>UPI ID <b>${esc(u.upiId)}</b></p>` : ""}
  ${u.phone ? `<p>UPI number <b>${esc(u.phone)}</b></p>` : ""}
  ${u.demo ? (ref ? "<p>Demo reference submitted. The owner can simulate confirming this order.</p>" : "") : owner ? "<p>Check your bank statement for the exact amount and reference before releasing this order.</p>" : ref ? "<p>Reference submitted. Waiting for the store to verify payment. Please do not pay again.</p>" : "<p>Pay the full order amount once, then enter the transaction reference from your UPI app. Preparation starts after store verification.</p>"}

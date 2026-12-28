@@ -98,7 +98,7 @@ function pageSettings() {
             Object.entries(siteTitles)
               .map(
                 ([key, title]) =>
-                  `<details class="policyEditor"><summary>${title}</summary><a class="link" href="../frontend/info.php?page=${key}" target="_blank" rel="noopener">View saved page ${icon("arrow")}</a>${richEditor(p[key], key, title)}</details>`,
+                  `<details class="policyEditor"><summary>${title}</summary><a class="link" href="../info.php?page=${key}" target="_blank" rel="noopener">View saved page ${icon("arrow")}</a>${richEditor(p[key], key, title)}</details>`,
               )
               .join(""),
         ) +

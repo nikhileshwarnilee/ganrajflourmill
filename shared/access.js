@@ -26,12 +26,13 @@ const newPassField = (required = true) =>
     'minlength="10" maxlength="72" autocomplete="new-password"',
   );
 function loginFields() {
-  const staffLogin = portal !== "shop";
+  const allowId =
+    portal !== "shop" || data.localLogin || (data.firstUse && id === 3);
   return (
     input(
       "email",
-      staffLogin ? "Email or temporary ID" : "Email address",
-      staffLogin ? "text" : "email",
+      allowId ? "Email or temporary ID" : "Email address",
+      allowId ? "text" : "email",
       "",
       true,
       'autocomplete="username"',
@@ -44,7 +45,7 @@ function loginFields() {
       true,
       'autocomplete="current-password"',
     ) +
-    (data.needsKey
+    (data.needsKey && (portal !== "shop" || id === 3)
       ? input(
           "setupKey",
           "Private first-use code · temporary login only",
@@ -66,7 +67,13 @@ function accessStep(step, email = "", purpose = "") {
   let title, fields;
   if (step === "setup") {
     title =
-      "Set up your " + (portal === "owner" ? "owner" : "driver") + " account";
+      "Set up your " +
+      (portal === "owner"
+        ? "owner"
+        : portal === "shop"
+          ? "customer"
+          : "driver") +
+      " account";
     fields = form(
       "setup",
       input("name", "Full name") +

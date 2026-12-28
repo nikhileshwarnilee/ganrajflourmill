@@ -1,5 +1,11 @@
 Options -Indexes
 DirectoryIndex index.php
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule (^|/)\.git(/|$) - [F,L,NC]
+RewriteCond %{REQUEST_URI} ^(/(?:[^/]+/)*)frontend/?$
+RewriteRule ^frontend/?$ %1 [R=302,L]
+</IfModule>
 <IfModule mod_mime.c>
 AddType application/manifest+json .webmanifest
 </IfModule>
@@ -11,6 +17,6 @@ Header always set Referrer-Policy "strict-origin-when-cross-origin"
 <FilesMatch "(?i)\.(sql|log|bak|env|ini|zip|old)$">
 Require all denied
 </FilesMatch>
-<FilesMatch "^(auth\.php|policies\.php|config\.php|payments\.php|catalog\.php|operations\.php|timing\.php|exceptions\.php|workflow\.php|fulfillment\.php|install\.php|upgrade\.php|README\.md|\.)">
+<FilesMatch "(?i)^(config\.php|README\.md|\.)">
 Require all denied
 </FilesMatch>

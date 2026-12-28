@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . "/catalog.php";
+require_once __DIR__ . "/server/catalog.php";
 ini_set("display_errors", "0");
 header("Content-Type: application/json");
 header("Cache-Control: no-store");
@@ -10,10 +10,10 @@ if (!in_array($portal, ["owner", "delivery", "shop"], true)) {
     http_response_code(400);
     exit();
 }
+$c = require __DIR__ . "/config.php";
 if (!$callback) {
-    if ($portal !== "shop") {
-        session_name("pantry_" . $portal);
-    }
+    $instance = substr(hash("sha256", __DIR__ . $c["dsn"]), 0, 12);
+    session_name("pantry_" . $instance . "_" . $portal);
     session_start([
         "cookie_httponly" => true,
         "cookie_samesite" => "Lax",
@@ -23,12 +23,11 @@ if (!$callback) {
     ]);
 }
 $_SESSION["token"] ??= bin2hex(random_bytes(24));
-$c = require __DIR__ . "/config.php";
-require_once __DIR__ . "/payments.php";
-require_once __DIR__ . "/auth.php";
-require_once __DIR__ . "/policies.php";
+require_once __DIR__ . "/server/payments.php";
+require_once __DIR__ . "/server/auth.php";
+require_once __DIR__ . "/server/policies.php";
 define("STORE_API", true);
-require_once __DIR__ . "/shared/commerce.php";
+require_once __DIR__ . "/server/commerce.php";
 function send($data = [])
 {
     echo json_encode($data + ["token" => $_SESSION["token"]]);
@@ -268,7 +267,7 @@ try {
         $p = razor("payments/" . rawurlencode($pid));
         check($p["order_id"] === $o["gateway"]);
         capture($p);
-        header("Location: ./frontend/#order/" . $o["id"], true, 303);
+        header("Location: ./#order/" . $o["id"], true, 303);
         exit();
     }
     if ($a === "hook") {
@@ -536,12 +535,13 @@ try {
             ? $rows
             : array_values(array_filter($rows, fn($row) => $row["visible"]));
         $shopOpen = localSetup() || $sitePages["published"];
+        $localLogin = localSetup();
         $firstUse =
-            $portal !== "shop" &&
+            ($portal !== "shop" || $localLogin || $mailReady) &&
             !$me &&
             (bool) one(
                 "SELECT id FROM users WHERE email IS NULL AND role=? AND active=1",
-                $portal,
+                $portal === "shop" ? "customer" : $portal,
             );
         $needsKey = $firstUse && !localSetup();
         $driverPreference = $owner
@@ -568,6 +568,7 @@ try {
                     "mailReady",
                     "smtp",
                     "firstUse",
+                    "localLogin",
                     "needsKey",
                     "driverPreference",
                     "defaultRider",
@@ -1037,7 +1038,7 @@ try {
         $db->rollBack();
     }
     if ($callback) {
-        header("Location: ./frontend/#orders", true, 303);
+        header("Location: ./#orders", true, 303);
         exit();
     }
     http_response_code(400);

@@ -252,7 +252,7 @@ function banners() {
     back("settings", "Store settings") +
     head(
       "Homepage banners",
-      '<a href="../frontend/" class="outline" target="_blank" rel="noopener">View shop ' +
+      '<a href="../" class="outline" target="_blank" rel="noopener">View shop ' +
         icon("arrow") +
         "</a>",
     ) +

@@ -1,3 +1,4 @@
 <?php
-header('Location: ./frontend/', true, 302);
-exit;
+$portal = 'shop';
+$script = 'frontend/shop.js';
+require __DIR__.'/shared/layout.php';

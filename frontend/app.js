@@ -20,7 +20,7 @@ window.addEventListener("appinstalled", () => {
 function installStrip() {
   if (shopInstalled || sessionStorage.getItem("hideShopInstall")) return "";
   return `<div class="shopInstall installStrip">
- <img src="./shop-192.png" alt="" width="32" height="32">
+ <img src="./frontend/shop-192.png" alt="" width="32" height="32">
  <span>Order faster from your home screen</span>
  <a href="#install" onclick="requestShopInstall(event)">Install app</a>
  <button type="button" aria-label="Dismiss install suggestion" onclick="sessionStorage.setItem('hideShopInstall','1');this.parentElement.remove()">×</button></div>`;
@@ -49,7 +49,7 @@ function installPage() {
     back("", "Back to shop") +
     `<div class="narrow installGuide">${panel(
       esc(shopName()),
-      '<img src="./shop-192.png" width="76" height="76" alt="">' +
+      '<img src="./frontend/shop-192.png" width="76" height="76" alt="">' +
         (shopInstalled
           ? "<p>Your app is installed. Open it from your home screen or apps list.</p>"
           : (!isSecureContext

@@ -36,7 +36,7 @@ function orders() {
       "No orders on this device",
       href("login/2", "Sign in to view orders", "primary"),
     );
-  let statuses = [
+  const statuses = [
     "All",
     ...stages,
     "Awaiting payment",
@@ -65,12 +65,54 @@ function orders() {
     (user.role === "guest"
       ? "<p>Guest orders are available during this browser session. Save your order number.</p>"
       : "") +
-    (owner ? activeSummary() : staff ? "" : timingLegend()) +
-    `${searchFields("filterOrders")}<div class="tools"><select id="status" aria-label="Filter status" onchange="filterOrders()">${statuses.map((v, i) => `<option ${id === i ? "selected" : ""}>${v}</option>`).join("")}</select><select id="urgency" aria-label="Filter by timing" onchange="filterOrders()"><option value="">All delivery times</option><option value="late">Open · late</option><option value="red">Open · very late</option><option value="yellow">Open · due soon</option><option value="green">Open · on track</option><option value="original">Missed original estimate</option></select></div>
- <div class="panel" id="orders">${orderRows(data.orders.filter((o) => (id === 10 ? live(o) : !id || o.status === statuses[id])))}</div>`
+    (!staff
+      ? customerOrderList()
+      : (owner ? activeSummary() : "") +
+        `${searchFields("filterOrders")}<div class="tools"><select id="status" aria-label="Filter status" onchange="filterOrders()">${statuses.map((v, i) => `<option ${id === i ? "selected" : ""}>${v}</option>`).join("")}</select><select id="urgency" aria-label="Filter by timing" onchange="filterOrders()"><option value="">All delivery times</option><option value="late">Open · late</option><option value="red">Open · very late</option><option value="yellow">Open · due soon</option><option value="green">Open · on track</option><option value="original">Missed original estimate</option></select></div>
+ <div class="panel" id="orders">${orderRows(data.orders.filter((o) => (id === 10 ? live(o) : !id || o.status === statuses[id])))}</div>`)
+  );
+}
+const customerStatuses = {
+  "All orders": () => true,
+  "In progress": (o) =>
+    live(o) || ["Delivery failed", "Scheduled"].includes(o.status),
+  "Payment pending": (o) =>
+    ["Awaiting payment", "Payment review", "UPI pending"].includes(o.status),
+  Delivered: (o) => o.status === "Delivered",
+  "Cancellations & refunds": (o) =>
+    !!o.refund_state ||
+    ["Cancellation requested", "Cancelled", "Expired"].includes(o.status),
+};
+function customerOrderList() {
+  return (
+    '<div class="tools customerFilters"><input type="search" id="query" aria-label="Search by order number or product" placeholder="Order number or product" oninput="filterOrders()">' +
+    '<select id="status" aria-label="Order status" onchange="filterOrders()">' +
+    Object.keys(customerStatuses)
+      .map((label) => "<option>" + label + "</option>")
+      .join("") +
+    '</select></div><div class="panel" id="orders">' +
+    orderRows(data.orders) +
+    "</div>"
   );
 }
 function filterOrders() {
+  if (!staff) {
+    const q = $("#query").value.trim().toLowerCase();
+    const include = customerStatuses[$("#status").value];
+    $("#orders").innerHTML = orderRows(
+      data.orders.filter(
+        (o) =>
+          include(o) &&
+          (!q ||
+            "#" + o.id === q ||
+            String(o.id).includes(q) ||
+            items(o).some((p) =>
+              (p.name + " " + p.pack).toLowerCase().includes(q),
+            )),
+      ),
+    );
+    return;
+  }
   const st = $("#status").value;
   $("#orders").innerHTML = orderRows(
     data.orders.filter(

@@ -1,4 +1,5 @@
 const portal = document.documentElement.dataset.portal;
+const siteRoot = portal === "shop" ? "./" : "../";
 const $ = (q) => document.querySelector(q);
 let data,
   s,
@@ -50,7 +51,7 @@ async function api(a, params = {}) {
   if (body !== params)
     Object.entries(params).forEach(([k, v]) => body.append(k, v));
   body.set("token", data?.token || "");
-  const r = await fetch("../api.php?portal=" + portal + "&a=" + a, {
+  const r = await fetch(siteRoot + "api.php?portal=" + portal + "&a=" + a, {
     method: "POST",
     body,
   });
@@ -124,7 +125,7 @@ async function loadState(payload) {
   // Resolve starter images and uploads without changing existing database records.
   const imagePath = (path) =>
     path &&
-    (path.startsWith("uploads/") ? "../" : "../frontend/images/") + path;
+    siteRoot + (path.startsWith("uploads/") ? "" : "frontend/images/") + path;
   s.hero = imagePath(s.hero);
   for (const slide of s.banners) slide.image = imagePath(slide.image);
   s.logo = imagePath(s.logo);

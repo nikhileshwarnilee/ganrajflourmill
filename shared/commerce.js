@@ -27,6 +27,27 @@ function invoiceSettings() {
           `<small>Number format · Prefix – order number – delivery ID. Issued invoices keep the original details.</small>`,
       ) +
         panel(
+          "Customer access",
+          '<label>Invoices in My orders<select name="customerAccess">' +
+            [
+              ["off", "Off · owner only"],
+              ["view", "View only"],
+              ["download", "View, download PDF and print"],
+            ]
+              .map(
+                ([value, label]) =>
+                  '<option value="' +
+                  value +
+                  '"' +
+                  (value === c.customerAccess ? " selected" : "") +
+                  ">" +
+                  label +
+                  "</option>",
+              )
+              .join("") +
+            "</select></label><small>Applies to existing and future invoices. View only hides the download and print buttons.</small>",
+        ) +
+        panel(
           "Seller details",
           `<b>${esc(data.sitePages.legal)}</b><p>${esc(data.sitePages.address)}<br>${esc(data.sitePages.email)} · ${esc(data.sitePages.phone)}</p>
  <p>Review these details under Business details & policies before issuing invoices.</p>
@@ -101,7 +122,7 @@ function invoiceLinks(o) {
       return doc
         ? href(
             "invoice/" + doc.id,
-            icon("sheet") + esc(doc.number) + " · " + money(r.total),
+            icon("sheet") + " View " + esc(doc.number) + " · " + money(r.total),
             "outline",
           )
         : owner
@@ -142,9 +163,11 @@ async function showInvoice() {
     const tax = d.tax;
     target.innerHTML =
       back("order/" + result.order_id, "Order #" + result.order_id) +
-      `<div class="tools"><button class="primary" onclick="downloadInvoice(this)" data-number="${esc(result.number)}">Download PDF</button>${btn("Print", "window.print()", "outline")}</div>
- <section id="invoicePaper">
- <div class="billTop">${d.logo ? `<img src="../${esc(d.logo)}" alt="">` : ""}<div><h1>Invoice</h1><strong>${esc(result.number)}</strong></div></div>
+      (result.canDownload
+        ? `<div class="tools"><button class="primary" onclick="downloadInvoice(this)" data-number="${esc(result.number)}">Download PDF</button>${btn("Print", "window.print()", "outline")}</div>`
+        : "") +
+      `<section id="invoicePaper">
+ <div class="billTop">${d.logo ? `<img src="${siteRoot}${esc(d.logo)}" alt="">` : ""}<div><h1>Invoice</h1><strong>${esc(result.number)}</strong></div></div>
  <div class="billColumns"><div><small>Sold by</small><h3>${esc(b.legal)}</h3>${esc(b.address)}<br>${esc(b.phone)}<br>${esc(b.email)}
  ${b.gst ? "<br>GSTIN · " + esc(b.gst) : ""}${b.fssai ? "<br>FSSAI · " + esc(b.fssai) : ""}</div>
  <div><small>Bill to</small><h3>${esc(d.recipient)}</h3>${esc(d.address)}<br>${esc(d.phone)}</div></div>
@@ -163,10 +186,17 @@ async function downloadInvoice(button) {
   button.disabled = true;
   const paper = $("#invoicePaper");
   try {
+    if (!owner) {
+      const current = await api("invoice", { id });
+      if (!current.canDownload || !paper.isConnected) {
+        button.closest(".tools")?.remove();
+        return;
+      }
+    }
     if (!window.html2pdf)
       await new Promise((resolve, reject) => {
         const script = document.createElement("script");
-        script.src = "../shared/html2pdf.bundle.min.js";
+        script.src = siteRoot + "shared/html2pdf.bundle.min.js";
         script.onload = resolve;
         script.onerror = reject;
         document.head.append(script);
@@ -186,7 +216,7 @@ async function downloadInvoice(button) {
       .save();
   } catch {
     message(
-      "Could not create the PDF. Use Print and select Save as PDF.",
+      "Could not download this invoice. Refresh the page and try again.",
       true,
     );
   } finally {
