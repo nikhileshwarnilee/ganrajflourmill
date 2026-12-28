@@ -1,0 +1,112 @@
+.addressForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 14px 0;
+}
+.addressForm label + label {
+  margin: 0;
+}
+.addressDetails {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+}
+.addressDetails dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.addressDetails dd {
+  font-weight: 650;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+#addressFields textarea {
+  min-height: 62px;
+}
+.lookup {
+  margin: 14px 0 0;
+}
+.lookup + .tools {
+  margin-top: 6px;
+}
+#filteredBoard {
+  margin-top: 18px;
+}
+#tracking .panel,
+.gps,
+#installBox {
+  margin: 14px 0;
+}
+#tracking .panel {
+  padding: 18px;
+}
+#tracking h2 {
+  font-size: 17px;
+  margin-bottom: 8px;
+}
+#driverTools .gps,
+#installBox {
+  background: white;
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  padding: 14px 18px;
+}
+#installBox summary {
+  font-weight: 700;
+  color: var(--color);
+  cursor: pointer;
+}
+.gps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+.gps button {
+  flex-shrink: 0;
+}
+.gps small {
+  margin-top: 4px;
+}
+.packRow .danger,
+.packList .danger {
+  font-size: 12px;
+}
+.packRow .checks {
+  margin-left: auto;
+}
+#peopleList .line {
+  flex-wrap: wrap;
+}
+@media (max-width: 720px) {
+  .gps,
+  .packRow {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .packRow .checks {
+    margin-left: 0;
+  }
+  .packRow .danger {
+    align-self: start;
+  }
+  .lookup select,
+  .lookup input {
+    max-width: 100%;
+    width: 100%;
+  }
+  .lookup {
+    gap: 4px;
+  }
+  .addressForm {
+    grid-template-columns: 1fr;
+  }
+  .addressDetails {
+    font-size: 14px;
+  }
+  #tracking .line {
+    flex-wrap: wrap;
+  }
+}

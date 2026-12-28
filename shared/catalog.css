@@ -1,0 +1,270 @@
+[hidden] {
+  display: none !important;
+}
+.panel:has(.combo) {
+  overflow: visible;
+}
+.combo {
+  position: relative;
+  min-width: 0;
+}
+.comboField {
+  position: relative;
+}
+.comboField svg {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  width: 17px;
+}
+.comboField input[type="text"] {
+  padding-right: 34px;
+}
+.choices {
+  position: absolute;
+  top: calc(100% + 5px);
+  z-index: 15;
+  left: 0;
+  right: 0;
+  max-height: 205px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 25px #28174822;
+  background: white;
+  padding: 6px;
+  overscroll-behavior: contain;
+}
+.choices [role="option"],
+.choices small {
+  padding: 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.choices [role="option"]:hover,
+.choices [aria-selected="true"] {
+  background: var(--tint);
+  color: var(--color);
+}
+.masterGrid {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 20px;
+  align-items: start;
+}
+.masterGrid form[data-action="master"] + a {
+  margin: 20px 0;
+}
+.masterGrid .panel:last-child {
+  min-height: 260px;
+}
+.masterEntry div {
+  flex: 1;
+}
+.masterGrid label {
+  display: block;
+}
+#stockRows .panel + .panel {
+  margin-top: 16px;
+}
+.packList .line {
+  padding-top: 0;
+  border-bottom: 1px solid var(--line);
+}
+.packList .line > div a {
+  font-size: 16px;
+}
+.packRow {
+  padding: 13px 0;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.packRow + .packRow {
+  border-top: 1px dashed var(--line);
+}
+.packRow:last-child {
+  padding-bottom: 0;
+}
+.checks {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.checks label {
+  margin: 0;
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+.checks label:has(:checked) {
+  background: var(--tint);
+  color: var(--color);
+  border-color: currentColor;
+}
+.checks[data-state="available"] label:has(:checked) {
+  color: #156346;
+  background: #f0fbf6;
+}
+.checks[data-state="unavailable"] label:has(:checked) {
+  color: #955414;
+  background: #fff7eb;
+}
+.checks input[type="checkbox"] {
+  accent-color: currentColor;
+  color: inherit;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.packEditor {
+  margin-top: 20px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.packEditor:has(input[type="radio"]:checked) {
+  border-color: color-mix(in srgb, var(--color) 35%, white);
+}
+.packEditor input[type="radio"] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--color);
+}
+.packEditor .row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color);
+  cursor: pointer;
+  font-size: 13px;
+}
+.packFields {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 14px;
+  margin: 16px 0;
+}
+.packFields label,
+.checks label + label {
+  margin: 0;
+}
+#packWarning:not(:empty),
+#nameWarning:not(:empty) {
+  color: #a12b19;
+  background: #fff2ec;
+  border-radius: 10px;
+  margin: 14px 0;
+  padding: 12px;
+}
+.richLabel {
+  margin: 19px 0 6px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.editorBox {
+  border: 1px solid #dedbe6;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 15px;
+}
+.editorBox:focus-within {
+  border-color: var(--color);
+}
+.toolbar {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  background: #f8f7fb;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.toolbar button {
+  padding: 7px 11px;
+  min-width: 32px;
+  border-radius: 7px;
+  font-size: 14px;
+}
+.toolbar button:hover {
+  background: var(--tint);
+}
+.toolbar em,
+.description em {
+  font-style: italic;
+  color: inherit;
+}
+.editorBox [contenteditable] {
+  outline: none;
+  min-height: 155px;
+  max-height: 480px;
+  overflow: auto;
+  padding: 16px;
+}
+.description {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.description p,
+.description ul,
+.description ol,
+.description h3,
+.description h4 {
+  margin: 8px 0;
+  color: inherit;
+  white-space: normal;
+}
+.description ul,
+.description ol {
+  padding-left: 24px;
+}
+.detail .description {
+  margin-top: 18px;
+}
+.staff header {
+  scrollbar-width: thin;
+}
+@media (max-width: 760px) {
+  .masterGrid {
+    grid-template-columns: 1fr;
+  }
+  .packFields {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .packFields > label:last-child {
+    grid-column: 1/-1;
+  }
+  .packEditor {
+    padding: 13px;
+  }
+  .checks {
+    gap: 6px;
+  }
+  .checks label {
+    font-size: 12px;
+    padding: 8px;
+    gap: 5px;
+  }
+  .comboField input[type="text"] {
+    font-size: 16px;
+  }
+  .packList .outline {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+}
+.choices.above {
+  top: auto;
+  bottom: calc(100% + 4px);
+}

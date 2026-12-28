@@ -1,0 +1,3 @@
+<?php
+if(PHP_SAPI!=="cli" && (!in_array($_SERVER['REMOTE_ADDR']??'', ['127.0.0.1','::1'],true) || !preg_match('/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/iD',$_SERVER['HTTP_HOST']??'') || !empty($_SERVER['HTTP_X_FORWARDED_FOR']) || !empty($_SERVER['HTTP_FORWARDED']))){http_response_code(403);exit;}
+return ['dsn'=>'mysql:host=localhost;dbname=ganraj_sample;charset=utf8mb4','user'=>'root','password'=>'','local_setup'=>true,'payment_key'=>'FL+pK2CpMnM/4AgFXJEfC5yk/Z+2uea0PpokilgtuXs=','key'=>'','secret'=>'','webhook'=>''];

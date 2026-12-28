@@ -1,0 +1,178 @@
+.shopFooter {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 30px;
+  padding: 36px 0;
+}
+.shopFooter nav,
+.infoLayout nav {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 12px;
+}
+.shopFooter nav b {
+  margin-bottom: 6px;
+  color: var(--ink);
+  font-size: 16px;
+}
+.shopFooter a {
+  justify-content: flex-start;
+  text-align: left;
+}
+.checkoutLinks a,
+.policyPage a.link {
+  color: var(--color);
+  display: inline;
+  text-decoration: underline;
+}
+.policyPage {
+  background: #f6f7fb;
+}
+.policyPage header .wrap {
+  padding: 12px 0;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.infoLayout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 36px;
+  max-width: 1120px;
+  margin: 40px auto;
+  align-items: start;
+}
+.infoLayout nav {
+  gap: 4px;
+}
+.infoLayout nav a {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.infoLayout [aria-current] {
+  color: var(--color);
+  background: var(--tint);
+}
+.infoLayout .panel {
+  padding: clamp(18px, 4vw, 46px);
+}
+.infoLayout p {
+  line-height: 1.8;
+  color: #404c62;
+}
+.infoLayout h1 {
+  font-size: clamp(26px, 3.5vw, 40px);
+  margin: 12px 0 24px;
+}
+.infoLayout .sampleNote {
+  padding: 12px 16px;
+  background: #fff3d6;
+  color: #7a4208;
+  border-radius: 10px;
+}
+.businessInfo {
+  margin-top: 24px;
+  padding: 18px;
+  border-radius: 12px;
+  background: #f4f6fc;
+}
+.launchLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 20px;
+}
+.launchChecklist {
+  margin-bottom: 20px;
+}
+.launchChecklist .launchLinks {
+  margin-bottom: 0;
+}
+.policyEditor {
+  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+}
+.policyEditor summary {
+  font-size: 16px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.policyEditor .editorBox .description {
+  min-height: 250px;
+  line-height: 1.7;
+}
+.policyBody {
+  margin: 24px 0;
+}
+.policyBody h3,
+.policyBody h4 {
+  margin-top: 1.35em;
+}
+.policyEditor .link {
+  margin: 14px 0;
+}
+.accessStep {
+  margin: 48px auto;
+  width: min(94%, 520px);
+  overflow-wrap: anywhere;
+}
+.accessStep .outline,
+.recover {
+  margin-top: 16px;
+}
+.entry:has(.accessStep) {
+  display: block;
+}
+@media (max-width: 760px) {
+  .infoLayout,
+  .shopFooter {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .infoLayout nav {
+    order: 2;
+  }
+  .policyPage .brand {
+    max-width: 55%;
+  }
+  .policyPage .outline {
+    padding: 9px 11px;
+  }
+  .infoLayout {
+    margin-top: 18px;
+  }
+}
+.staff .launchChecklist .launchLinks {
+  gap: 9px;
+}
+.launchLinks a {
+  flex-wrap: wrap;
+  text-align: center;
+}
+.accessStep .panel {
+  background: white;
+}
+.checkoutLinks a {
+  display: inline;
+}
+@media (max-width: 600px) {
+  .launchLinks a {
+    width: 100%;
+    justify-content: start;
+  }
+  .infoLayout h1 {
+    line-height: 1.22;
+  }
+  .policyPage header .wrap {
+    gap: 5px;
+  }
+  .policyPage header .outline {
+    font-size: 12px;
+  }
+  .policyPage .brand {
+    overflow-wrap: anywhere;
+  }
+}
