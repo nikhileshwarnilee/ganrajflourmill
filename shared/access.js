@@ -80,9 +80,11 @@ function accessStep(step, email = "", purpose = "") {
         input("email", "Your email", "email") +
         newPassField() +
         "<small>After setup, sign in with your email address. " +
-        (data.mailReady
-          ? "We’ll email a code to confirm this address."
-          : "You’ll verify the email when the store enables SMTP.") +
+        (portal === "shop"
+          ? "You can verify your email later in Account."
+          : data.mailReady
+            ? "We’ll email a code to confirm this address."
+            : "You’ll verify the email when the store enables SMTP.") +
         "</small>",
       "Continue",
     );
@@ -128,12 +130,31 @@ function accessStep(step, email = "", purpose = "") {
   window.scrollTo(0, 0);
   $("main input")?.focus();
 }
+function emailStatus() {
+  if (user.verified) return '<p class="badge green">Email verified</p>';
+  return panel(
+    "Verify your email",
+    "<p>" +
+      esc(user.email) +
+      "</p>" +
+      (data.mailReady
+        ? form(
+            "confirmEmail",
+            "<p>Confirm your address for password recovery and email updates." +
+              (staff ? "" : " You can keep shopping without verifying.") +
+              "</p>",
+            "Send verification code",
+          )
+        : "<small>Email verification will be available when the shop enables email.</small>"),
+  );
+}
 function account() {
   if (!signed())
     return head("My account") + href("login", "Sign in", "primary");
   return (
     head("My account", btn("Sign out", "logout()", "outline")) +
     '<div class="narrow">' +
+    emailStatus() +
     panel(
       "Account details",
       form(

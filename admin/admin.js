@@ -50,6 +50,7 @@ function portalPages() {
     payments,
     team,
     addDriver,
+    deleteDriver,
     customers,
     block,
     archive,
@@ -165,7 +166,55 @@ function team() {
         "Save default driver",
       ),
     ) +
-    `<div class="panel">${data.riders.map((r) => `<div class="line"><div><b>${esc(r.name)}</b> ${data.defaultRider === r.id ? badge("Default") : ""}<small>${esc(r.email)}</small></div><span>${data.orders.filter((o) => live(o) && o.rider === r.id).length} active</span>${badge(r.active ? "Active" : "Disabled")}${btn(r.active ? "Disable" : "Enable", "toggleDriver(" + r.id + ")", "outline")}</div>`).join("") || empty("No delivery staff yet")}</div>`
+    `<div class="panel">${data.riders.map((r) => `<div class="line"><div><b>${esc(r.name)}</b> ${data.defaultRider === r.id ? badge("Default") : ""}<small>${esc(r.email)}</small></div><span>${driverAssignments(r.id).length} active</span>${badge(r.active ? "Active" : "Disabled")}${btn(r.active ? "Disable" : "Enable", "toggleDriver(" + r.id + ")", "outline")}${href("deleteDriver/" + r.id, "Delete", "danger")}</div>`).join("") || empty("No delivery staff yet")}</div>`
+  );
+}
+function driverAssignments(driverId) {
+  return data.orders.filter(
+    (o) =>
+      o.rider === driverId &&
+      (live(o) || ["Scheduled", "Cancellation requested"].includes(o.status)),
+  );
+}
+function deleteDriver() {
+  const r = data.riders.find((row) => row.id === id);
+  const backLink = back("team", "Delivery team");
+  if (!r) return backLink + empty("Driver no longer on the team");
+  const open = driverAssignments(id);
+  const due = sum(
+    collected().filter(
+      (o) => o.rider === id && !o.demo && cashPayment(o) && !o.settled_at,
+    ),
+  );
+  return (
+    backLink +
+    head("Delete driver") +
+    panel(
+      esc(r.name),
+      "<p>" +
+        esc(r.email || "Account not activated") +
+        "</p>" +
+        "<p>Access will end immediately. Past deliveries, reports and payments will keep this driver's name. The email will stay reserved for this record.</p>" +
+        (due
+          ? "<p>" +
+            href(
+              "cash",
+              money(due) + " cash outstanding · View collections",
+              "link",
+            ) +
+            ". You can still record receipts after deletion.</p>"
+          : "") +
+        (open.length
+          ? "<p>Reassign or finish these orders before deleting this driver.</p>" +
+            orderRows(open)
+          : form(
+              "deleteDriver",
+              hidden("id", id) +
+                '<label><input type="checkbox" required> Remove this driver permanently from the team</label>',
+              "Delete driver",
+            )) +
+        href("team", "Cancel", "outline"),
+    )
   );
 }
 function addDriver() {

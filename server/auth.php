@@ -159,8 +159,7 @@ function startChallenge($pending, $config)
         "account" => "change your account",
         "setup" => "activate your account",
         "smtp" => "activate shop email",
-        "login" => "sign in",
-        "register" => "create your account",
+        "confirmEmail" => "verify your email address",
     ][$pending["action"]];
     sendStoreMail(
         $config,
@@ -258,13 +257,13 @@ function finishAuth($p, $verified)
     $db->beginTransaction();
     $email = $p["email"];
     if ($action === "register") {
-        check($portal === "shop" && $verified);
+        check($portal === "shop");
         check(
             !one("SELECT id FROM users WHERE email=? FOR UPDATE", $email),
             "Email already registered. Please sign in.",
         );
         query(
-            "INSERT INTO users(name,email,pass,role,verified) VALUES(?,?,?,'customer',1)",
+            "INSERT INTO users(name,email,pass,role,verified) VALUES(?,?,?,'customer',0)",
             $p["name"],
             $email,
             $p["pass"],
@@ -305,8 +304,13 @@ function finishAuth($p, $verified)
                 newPassword(),
                 $id,
             );
-        } elseif ($verified) {
+        } elseif ($action === "confirmEmail") {
+            check($verified && $uid === $id);
             query("UPDATE users SET verified=1 WHERE id=?", $id);
+            $db->commit();
+            send(["done" => "confirmEmail"]);
+        } else {
+            check(false, "Start again to continue.");
         }
     }
     $user = one("SELECT id,pass FROM users WHERE id=?", $id);
@@ -346,7 +350,26 @@ function handleAuth($action)
         check($owner);
         configureSmtp();
     }
-    $config = smtpSettings();
+    if ($action === "confirmEmail") {
+        check(
+            $me && $me["role"] !== "guest" && !$me["verified"] && $me["email"],
+        );
+        $account = one(
+            "SELECT pass,email FROM users WHERE id=? AND active=1",
+            $uid,
+        );
+        check($account && $account["email"] === $me["email"]);
+        startChallenge(
+            [
+                "action" => $action,
+                "id" => $uid,
+                "email" => $account["email"],
+                "previousEmail" => $account["email"],
+                "prior" => $account["pass"],
+            ],
+            smtpSettings(),
+        );
+    }
     if ($action === "login" && strtolower(field("email", 190)) === "admin") {
         $temp = one(
             "SELECT * FROM users WHERE role=? AND email IS NULL AND active=1",
@@ -401,7 +424,7 @@ function handleAuth($action)
             );
             send();
         }
-        startChallenge(compact("action", "email", "name", "pass"), $config);
+        finishAuth(compact("action", "email", "name", "pass"), false);
     }
     if ($action === "setup" || $action === "account") {
         if ($action === "setup") {
@@ -436,13 +459,10 @@ function handleAuth($action)
             "prior" => $u["pass"],
             "previousEmail" => $u["email"],
         ];
-        if ($config) {
+        $config = smtpSettings();
+        if ($config && ($action === "account" || $role !== "customer")) {
             startChallenge($p, $config);
         }
-        check(
-            $portal !== "shop" || localSetup(),
-            "Enable SMTP in the owner panel first.",
-        );
         finishAuth($p, false);
     }
     if (
@@ -459,19 +479,16 @@ function handleAuth($action)
                 password_verify(field("password", 72), $user["pass"])),
         "Invalid email or password.",
     );
+    if ($action === "login") {
+        signInUser($user);
+    }
+    check($action === "reset");
     $p = compact("action", "email") + [
         "id" => $user["id"],
         "prior" => $user["pass"],
         "previousEmail" => $user["email"],
     ];
-    if (
-        $config ||
-        ($role === "customer" && !localSetup()) ||
-        $action === "reset"
-    ) {
-        startChallenge($p, $config);
-    }
-    signInUser($user);
+    startChallenge($p, smtpSettings());
 }
 function localSetup()
 {

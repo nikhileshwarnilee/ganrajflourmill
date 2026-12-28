@@ -1,12 +1,12 @@
 function launchChecklist() {
   if (data.smtp?.hostingMail)
     return `<section class="panel launchChecklist"><h2>Reconnect store email</h2>
-    <p>Sign-in codes are using the hosting mail service. Reconnect SMTP to resume order emails.</p>
+    <p>Verification codes are using the hosting mail service. Reconnect SMTP to resume order emails.</p>
     ${href("smtp", "Reconnect email", "primary")}</section>`;
   if (data.sitePages.published && data.mailReady) return "";
   return `<section class="panel launchChecklist"><h2>Finish store setup</h2>
  ${!data.sitePages.published ? "<p>Replace sample contact details and approve your shop policies before opening public checkout.</p>" : ""}
- ${!data.mailReady ? "<p>Activate email to enable customer sign-in, password resets and staff verification.</p>" : ""}
+ ${!data.mailReady ? "<p>Activate email to enable password resets, email verification and order updates.</p>" : ""}
  <div class="launchLinks">${href("settings", icon("settings") + "Store settings", "outline")}</div></section>`;
 }
 function emailSettings() {
@@ -68,7 +68,7 @@ function emailSettings() {
               m.reply || "",
               false,
             ) +
-            "<p>After activation, customers, drivers and owners must enter a code after their password. Each code lasts 10 minutes. Confirm access to your staff mailboxes first.</p>",
+            "<p>Email codes protect password resets and verify account details. Sign-in only requires an email and password. Each code lasts 10 minutes. Confirm access to your staff mailboxes first.</p>",
         ),
       "Send test code",
     )

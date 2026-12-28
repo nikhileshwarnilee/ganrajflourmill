@@ -209,6 +209,8 @@ CREATE TABLE `shop_outbox` (
   KEY `ready` (`next_try`,`attempts`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- Customers start unverified and can order immediately. Removed drivers retain their ID
+-- with role archived_delivery and active=0 for order and collection history.
 CREATE TABLE `users` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `name` varchar(100) DEFAULT NULL,

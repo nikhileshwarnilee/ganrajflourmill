@@ -248,7 +248,7 @@ function checkout() {
     back("", "Continue shopping") +
     head("Checkout") +
     `<div class="split"><section class="panel" id="summary">${summary()}</section><section class="panel"><h2>Delivery details</h2>
- ${!signed() && data.mailReady ? "<p>Guest checkout · " + href("login/1", "Sign in to use your saved details", "link") + "</p>" : ""}
+ ${!signed() ? "<p>Guest checkout · " + href("login/1", "Sign in to use your saved details", "link") + "</p>" : ""}
  ${form(
    "checkout",
    deliveryChoices() +
@@ -288,30 +288,23 @@ function auth() {
     '<div class="narrow">' +
     panel(
       reg ? "Create account" : "Sign in",
-      !data.mailReady && (reg || !data.localLogin)
-        ? "<p>Email sign-in will be available when the shop activates email. You can still order as a guest.</p>" +
-            href(id === 1 ? "checkout" : "", "Continue as guest", "primary")
-        : form(
-            reg ? "register" : "login",
-            reg
-              ? input("name", "Full name") +
-                  input("email", "Email address", "email") +
-                  newPassField()
-              : loginFields(),
-            reg ? "Create account" : "Sign in",
+      form(
+        reg ? "register" : "login",
+        reg
+          ? input("name", "Full name") +
+              input("email", "Email address", "email") +
+              newPassField()
+          : loginFields(),
+        reg ? "Create account" : "Sign in",
+      ) +
+        (reg ? "" : recoverLink()) +
+        ("<p>" +
+          href(
+            (reg ? "login" : "register") + suffix,
+            reg ? "Already registered? Sign in" : "New here? Create account",
+            "link",
           ) +
-            (reg ? "" : recoverLink()) +
-            (data.mailReady
-              ? "<p>" +
-                href(
-                  (reg ? "login" : "register") + suffix,
-                  reg
-                    ? "Already registered? Sign in"
-                    : "New here? Create account",
-                  "link",
-                ) +
-                "</p>"
-              : ""),
+          "</p>"),
     ) +
     (user.role === "guest"
       ? "<p>Save your guest order number before signing in. Guest orders are available only in this session.</p>"

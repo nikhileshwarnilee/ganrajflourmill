@@ -537,7 +537,6 @@ try {
         $shopOpen = localSetup() || $sitePages["published"];
         $localLogin = localSetup();
         $firstUse =
-            ($portal !== "shop" || $localLogin || $mailReady) &&
             !$me &&
             (bool) one(
                 "SELECT id FROM users WHERE email IS NULL AND role=? AND active=1",
@@ -607,6 +606,7 @@ try {
             [
                 "login",
                 "verify",
+                "confirmEmail",
                 "register",
                 "account",
                 "setup",
@@ -938,6 +938,38 @@ try {
                 $driver,
             );
         }
+        $db->commit();
+        send();
+    }
+    if ($a === "deleteDriver") {
+        $db->beginTransaction();
+        check(
+            one(
+                "SELECT id FROM users WHERE id=? AND role='delivery' FOR UPDATE",
+                $id,
+            ),
+            "Driver no longer on the team.",
+        );
+        $assigned = one(
+            "SELECT id FROM orders WHERE rider=? AND status IN ('Placed','Preparing','Ready','Out for delivery','Scheduled','Cancellation requested') LIMIT 1 FOR UPDATE",
+            $id,
+        );
+        check(
+            !$assigned,
+            "Resolve open order #" .
+                ($assigned["id"] ?? "") .
+                " before deleting this driver.",
+        );
+        // Historical orders and delivery_runs join this user by ID, regardless of role.
+        query(
+            "UPDATE users SET active=0,role='archived_delivery',pass=NULL,code=NULL,expires=NULL WHERE id=?",
+            $id,
+        );
+        query("DELETE FROM driver_location WHERE rider=?", $id);
+        query(
+            "UPDATE settings SET data='0' WHERE id=6 AND data=?",
+            (string) $id,
+        );
         $db->commit();
         send();
     }

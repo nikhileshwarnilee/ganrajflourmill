@@ -323,6 +323,8 @@ document.onsubmit = async (e) => {
         "smtp",
         "Email verified. SMTP is active for all accounts.",
       );
+    if (r.done === "confirmEmail")
+      return await refresh("account", "Email verified successfully.");
     if (r.done === "reset")
       return await refresh(
         portal === "shop" ? "login" : "",
@@ -344,6 +346,7 @@ document.onsubmit = async (e) => {
       removeAddress: "addresses",
       rider: "team",
       defaultDriver: "team",
+      deleteDriver: "team",
       account: "account",
       policies: "policies",
       appearance: "appearance",
@@ -359,9 +362,21 @@ document.onsubmit = async (e) => {
       to = staff ? "" : id === 1 ? "checkout" : id === 2 ? "orders" : "";
       history.replaceState(null, "", "#" + to);
       render();
+      if (a === "register" && data.mailReady && !user.verified) {
+        $("#message").innerHTML =
+          "Account created. " +
+          href("account", "Verify your email", "link") +
+          " now or later for account recovery.";
+        $("#message").className = "success";
+      }
       return;
     }
-    await refresh(to, "Changes saved");
+    await refresh(
+      to,
+      a === "deleteDriver"
+        ? "Driver deleted. Past records have been kept."
+        : "Changes saved",
+    );
   } catch (err) {
     if (error.isConnected) {
       error.textContent = err.message;
