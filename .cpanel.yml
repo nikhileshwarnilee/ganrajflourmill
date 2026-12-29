@@ -1,12 +1,12 @@
 ---
 deployment:
   tasks:
-    # Keep the repository outside public_html. Set up production config.php manually.
+    # Keep the repository outside public_html.
     - export DEPLOYPATH="/home3/fkwxcbmy/public_html/contysi.com/website/ganraj"
-    - test -f "$DEPLOYPATH/config.php" || exit 1
     - /bin/mkdir -p "$DEPLOYPATH/uploads"
     # Preserve existing hosting rules, including cPanel's PHP handler.
-    - /bin/cp -n .htaccess "$DEPLOYPATH/"
-    - /bin/cp -n uploads/.htaccess "$DEPLOYPATH/uploads/"
+    - test -e "$DEPLOYPATH/.htaccess" || /bin/cp .htaccess "$DEPLOYPATH/"
+    - test -e "$DEPLOYPATH/uploads/.htaccess" || /bin/cp uploads/.htaccess "$DEPLOYPATH/uploads/"
     - /bin/cp -R admin delivery frontend mailer server shared "$DEPLOYPATH/"
     - /bin/cp api.php info.php manifest.php offline.html sw.js index.php "$DEPLOYPATH/"
+    - test -f "$DEPLOYPATH/config.php" || php deploy/first-install.php "$DEPLOYPATH"
