@@ -30,7 +30,10 @@ define("STORE_API", true);
 require_once __DIR__ . "/server/commerce.php";
 function send($data = [])
 {
-    echo json_encode($data + ["token" => $_SESSION["token"]]);
+    echo json_encode(
+        $data + ["token" => $_SESSION["token"]],
+        JSON_INVALID_UTF8_SUBSTITUTE,
+    );
     exit();
 }
 function check($ok, $msg = "Access denied")

@@ -1,5 +1,6 @@
 const portal = document.documentElement.dataset.portal;
 const siteRoot = portal === "shop" ? "./" : "../";
+const apiURL = new URL("../api.php", document.currentScript.src);
 const $ = (q) => document.querySelector(q);
 let data,
   s,
@@ -51,14 +52,40 @@ async function api(a, params = {}) {
   if (body !== params)
     Object.entries(params).forEach(([k, v]) => body.append(k, v));
   body.set("token", data?.token || "");
-  const r = await fetch(siteRoot + "api.php?portal=" + portal + "&a=" + a, {
-    method: "POST",
-    body,
-  });
-  const result = await r.json().catch(() => {
-    throw Error("Server unavailable. Check your connection and retry.");
-  });
+  const url = new URL(apiURL);
+  url.search = new URLSearchParams({ portal, a });
+  let r;
+  try {
+    r = await fetch(url, { method: "POST", body, cache: "no-store" });
+  } catch {
+    throw Error("Could not reach the shop. Check your connection and retry.");
+  }
+  const result = await r.json().catch(() => null);
+  if (!result || typeof result !== "object" || Array.isArray(result)) {
+    const reason = {
+      403: "The server blocked the request.",
+      404: "The shop API was not found. Check the deployment path.",
+      413: "The upload is too large.",
+      429: "Too many requests. Wait a moment and try again.",
+      500: "The shop encountered a server error.",
+      503: "The shop is temporarily unavailable.",
+    }[r.status];
+    throw Error(
+      (reason ||
+        (r.redirected
+          ? "The API request was redirected."
+          : "Unexpected server response.")) +
+        " (HTTP " +
+        r.status +
+        " · " +
+        url.pathname +
+        " · " +
+        a +
+        ")",
+    );
+  }
   if (result.error) throw Error(result.error);
+  if (!r.ok) throw Error("Request failed (HTTP " + r.status + " · " + a + ")");
   return result;
 }
 

@@ -99,52 +99,58 @@ function noticeSettings() {
       "Save notification settings",
     ) +
     '<section class="panel" id="deviceControl"></section>' +
-    panel(
-      "Test push delivery",
-      "<p>Save the switches above, then open Notifications or Alerts on each device and allow alerts. Only that device can check its browser permission. Select one subscribed account to send a test.</p>" +
-        [
-          ["owner", "Owner"],
-          ["delivery", "Driver"],
-          ["customer", "Customer"],
-        ]
-          .map(([role, label]) => {
-            const targets = data.pushTargets.filter((t) => t.role === role);
-            return (
-              '<div class="pushTest"><b>' +
-              label +
-              "</b>" +
-              (!c[role + "Push"]
-                ? "<small>Disabled</small>"
-                : !targets.length
-                  ? "<small>No subscribed devices</small>"
-                  : '<select aria-label="' +
-                    label +
-                    ' test recipient"><option value="">Choose account</option>' +
-                    targets
-                      .map(
-                        (t) =>
-                          '<option value="' +
-                          t.id +
-                          '">' +
-                          esc(t.name) +
-                          " #" +
-                          t.id +
-                          " · " +
-                          t.devices +
-                          " device(s)</option>",
-                      )
-                      .join("") +
-                    "</select>" +
-                    btn("Send test", "testPush(this)", "outline")) +
-              '<small role="status"></small></div>'
-            );
-          })
-          .join(""),
-    ) +
+    '<div id="pushTests">' +
+    pushTestPanel() +
+    "</div>" +
     panel(
       "Outgoing notifications",
       `<p>${data.queue.pending - data.queue.failed} queued · ${data.queue.failed} failed after five attempts</p><p>Pending jobs retry when another alert is sent or the scheduled worker runs.</p>${data.queue.failed ? btn("Retry failed alerts", "retryNotices()", "outline") : ""}`,
     )
+  );
+}
+function pushTestPanel() {
+  const c = data.noticeSettings;
+  return panel(
+    "Test push delivery",
+    "<p>Save the switches above, then open Notifications or Alerts on each device and allow alerts. Only that device can check its browser permission. Select one subscribed account to send a test.</p>" +
+      [
+        ["owner", "Owner"],
+        ["delivery", "Driver"],
+        ["customer", "Customer"],
+      ]
+        .map(([role, label]) => {
+          const targets = data.pushTargets.filter((t) => t.role === role);
+          return (
+            '<div class="pushTest"><b>' +
+            label +
+            "</b>" +
+            (!c[role + "Push"]
+              ? "<small>Disabled</small>"
+              : !targets.length
+                ? "<small>No subscribed devices</small>"
+                : '<select aria-label="' +
+                  label +
+                  ' test recipient"><option value="">Choose account</option>' +
+                  targets
+                    .map(
+                      (t) =>
+                        '<option value="' +
+                        t.id +
+                        '">' +
+                        esc(t.name) +
+                        " #" +
+                        t.id +
+                        " · " +
+                        t.devices +
+                        " device(s)</option>",
+                    )
+                    .join("") +
+                  "</select>" +
+                  btn("Send test", "testPush(this)", "outline")) +
+            '<small role="status"></small></div>'
+          );
+        })
+        .join(""),
   );
 }
 async function testPush(button) {
@@ -357,6 +363,37 @@ async function pollAlerts() {
 setInterval(pollAlerts, 30000);
 document.addEventListener("visibilitychange", pollAlerts);
 const deviceKey = () => "store-notify-" + portal;
+function subscriptionFields(sub) {
+  const url = new URL(sub.endpoint);
+  if (
+    url.protocol !== "https:" ||
+    url.port ||
+    url.username ||
+    url.password ||
+    url.hash
+  )
+    throw Error("The browser supplied an unsupported notification address.");
+  return { provider: url.hostname, resource: url.pathname + url.search };
+}
+async function subscriptionId(sub) {
+  const hash = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(sub.endpoint),
+  );
+  return Array.from(new Uint8Array(hash), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+function matchesPushKey(sub) {
+  const key = sub.options?.applicationServerKey;
+  if (!key || !data.pushKey) return true;
+  return (
+    btoa(String.fromCharCode(...new Uint8Array(key)))
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replace(/=+$/, "") === data.pushKey
+  );
+}
 async function deviceControls() {
   const target = $("#deviceControl");
   if (!target) return;
@@ -375,9 +412,9 @@ async function deviceControls() {
     const reg = await navigator.serviceWorker.getRegistration("./");
     if (reg?.scope === new URL("./", location.href).href && reg.pushManager) {
       const sub = await reg.pushManager.getSubscription();
-      if (sub)
-        subscribed = (await api("deviceStatus", { endpoint: sub.endpoint }))
-          .subscribed;
+      if (sub && matchesPushKey(sub))
+        subscribed =
+          data.deviceIds?.includes(await subscriptionId(sub)) ?? false;
     }
   } catch {}
   if (!target.isConnected) return;
@@ -449,31 +486,68 @@ async function testLocalAlert(button) {
     target.querySelector('[role="status"]').textContent = note;
 }
 async function toggleDevice(enable, button) {
+  const target = button.closest("#deviceControl");
+  const status = target.querySelector('[role="status"]');
   button.disabled = true;
+  let stage = "Browser permission";
+  status.textContent = "Checking notification permission…";
   try {
-    if (enable && (await Notification.requestPermission()) !== "granted")
+    if (
+      enable &&
+      Notification.permission !== "granted" &&
+      (await Notification.requestPermission()) !== "granted"
+    )
       throw Error("Allow notifications in your browser settings.");
+    stage = "Notification worker";
     const reg = await notificationWorker();
+    stage = "Browser push subscription";
+    status.textContent = "Checking this browser’s subscription…";
     let sub = await reg.pushManager.getSubscription();
     if (enable) {
+      if (sub && !matchesPushKey(sub)) {
+        await api("unsubscribe", subscriptionFields(sub));
+        await sub.unsubscribe();
+        sub = null;
+      }
       if (!sub)
         sub = await reg.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: data.pushKey,
         });
-      await api("subscribe", { endpoint: sub.endpoint });
+      stage = "Saving this device";
+      status.textContent = "Registering alerts with the shop…";
+      const { device } = await api("subscribe", subscriptionFields(sub));
+      data.deviceIds = [...new Set([...(data.deviceIds || []), device])];
       localStorage.setItem(deviceKey(), String(user.id));
     } else {
       if (sub) {
-        await api("unsubscribe", { endpoint: sub.endpoint });
+        stage = "Removing this device";
+        const { device } = await api("unsubscribe", subscriptionFields(sub));
+        data.deviceIds = data.deviceIds?.filter((id) => id !== device);
         await sub.unsubscribe();
       }
       localStorage.removeItem(deviceKey());
     }
-    if (route === "noticeSettings") await refresh("noticeSettings");
-    else await deviceControls();
+    if (owner && data.pushTargets) {
+      data.pushTargets = data.pushTargets.filter((t) => t.id !== user.id);
+      if (data.deviceIds?.length)
+        data.pushTargets.push({
+          id: user.id,
+          name: user.name,
+          role: "owner",
+          devices: data.deviceIds.length,
+        });
+      if ($("#pushTests")) $("#pushTests").innerHTML = pushTestPanel();
+    }
+    await deviceControls();
+    const result = target.querySelector('[role="status"]');
+    if (result)
+      result.textContent = enable
+        ? "Device alerts enabled."
+        : "Device alerts turned off.";
   } catch (e) {
-    message(e.message || "Device alerts unavailable.", true);
+    status.textContent =
+      stage + " · " + (e.message || "Device alerts unavailable.");
   } finally {
     button.disabled = false;
   }
@@ -485,7 +559,7 @@ async function detachDevice() {
     if (reg?.scope !== new URL("./", location.href).href) return;
     const sub = await reg?.pushManager.getSubscription();
     if (sub) {
-      await api("unsubscribe", { endpoint: sub.endpoint });
+      await api("unsubscribe", subscriptionFields(sub));
       await sub.unsubscribe();
     }
   } catch {}

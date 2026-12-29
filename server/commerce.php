@@ -378,11 +378,38 @@ function pushOrigin($url)
     );
     return "https://" . $match[1];
 }
+function subscriptionEndpoint()
+{
+    // Support browsers still running the previous page during a deployment.
+    if (isset($_POST["endpoint"])) {
+        $url = field("endpoint", 3000);
+    } else {
+        $host = field("provider", 253);
+        $resource = field("resource", 3000);
+        check(
+            preg_match('/^[a-z0-9.-]+$/D', $host) &&
+                str_starts_with($resource, "/"),
+            "Invalid push subscription.",
+        );
+        $url = "https://" . $host . $resource;
+        check(strlen($url) <= 3000, "Push subscription is too long.");
+    }
+    pushOrigin($url);
+    return $url;
+}
 function sendDevicePush($user)
 {
+    check(
+        function_exists("curl_init"),
+        "Enable PHP cURL on the server to send push notifications.",
+    );
     require_once __DIR__ . "/../mailer/php-jwt/src/JWT.php";
     $keys = pushKeys();
-    $failed = false;
+    check(
+        isset($keys["private"], $keys["public"], $keys["contact"]),
+        "Save the notification settings to initialize push.",
+    );
+    $failure = "";
     $accepted = 0;
     foreach (
         query("SELECT * FROM shop_devices WHERE user_id=?", $user)->fetchAll()
@@ -408,7 +435,8 @@ function sendDevicePush($user)
                 "Authorization: vapid t=" . $token . ", k=" . $keys["public"],
             ],
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 7,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT => 4,
             CURLOPT_FOLLOWLOCATION => false,
         ]);
         curl_exec($ch);
@@ -417,12 +445,20 @@ function sendDevicePush($user)
         if (in_array($code, [404, 410])) {
             query("DELETE FROM shop_devices WHERE device=?", $device["device"]);
         } elseif ($code < 200 || $code >= 300) {
-            $failed = true;
+            $failure = match ($code) {
+                0
+                    => "The server could not reach the push provider. Check outbound HTTPS on the hosting account.",
+                401,
+                403
+                    => "Push credentials rejected. Turn alerts off and on again on the receiving device.",
+                429 => "Push provider is busy. Try again later.",
+                default => "Push provider returned HTTP " . $code . ".",
+            };
         } else {
             $accepted++;
         }
     }
-    check(!$failed, "Push service unavailable.");
+    check(!$failure, $failure);
     return $accepted;
 }
 function drainNotices($limit = 8)
@@ -505,6 +541,10 @@ function commerceState($owner, $uid, $role)
         "pushKey" => "",
     ];
     if ($uid) {
+        $result["deviceIds"] = query(
+            "SELECT device FROM shop_devices WHERE user_id=?",
+            $uid,
+        )->fetchAll(PDO::FETCH_COLUMN);
         $result["inbox"] = inbox($uid);
         if (
             $role !== "delivery" &&
@@ -646,8 +686,7 @@ function commerceActions($a, $id)
         ]);
     }
     if ($a === "subscribe" || $a === "unsubscribe") {
-        $url = field("endpoint", 3000);
-        pushOrigin($url);
+        $url = subscriptionEndpoint();
         $device = hash("sha256", $url);
         if ($a === "unsubscribe") {
             query(
@@ -680,6 +719,6 @@ function commerceActions($a, $id)
                 $url,
             );
         }
-        send();
+        send(["device" => $device]);
     }
 }
