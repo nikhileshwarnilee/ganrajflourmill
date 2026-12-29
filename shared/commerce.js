@@ -394,6 +394,83 @@ function matchesPushKey(sub) {
       .replace(/=+$/, "") === data.pushKey
   );
 }
+async function deviceSubscribed() {
+  const reg = await navigator.serviceWorker.getRegistration("./");
+  if (reg?.scope !== new URL("./", location.href).href || !reg.pushManager)
+    return false;
+  const sub = await reg.pushManager.getSubscription();
+  return !!(
+    sub &&
+    matchesPushKey(sub) &&
+    data.deviceIds?.includes(await subscriptionId(sub))
+  );
+}
+
+function alertPromptKey() {
+  return (
+    "order-alerts:" +
+    new URL("./", location.href).pathname +
+    (shopInstalled ? "app:" : "web:") +
+    user.id
+  );
+}
+
+async function offerOrderAlerts() {
+  if (
+    user?.role !== "customer" ||
+    !data.pushKey ||
+    !isSecureContext ||
+    ["notices", "invoice", "install", "login", "register"].includes(route)
+  )
+    return;
+  const anchor = $("#message");
+  const key = alertPromptKey();
+  if (sessionStorage.getItem(key)) return;
+  const supported =
+    "Notification" in window &&
+    "PushManager" in window &&
+    "serviceWorker" in navigator;
+  let description =
+    "Get updates on this device when your order is on the way or delivered.";
+  let action = btn("Allow alerts", "toggleDevice(true,this)", "primary");
+  if (!supported) {
+    const ios =
+      /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (!ios || shopInstalled) return;
+    description =
+      "Add the shop to your Home Screen and open the app to enable order alerts.";
+    action = href("install", "How to install", "outline");
+  } else if (Notification.permission === "denied") {
+    description =
+      "Alerts are blocked. Allow notifications in your browser or app settings, then open My orders → Notifications.";
+    action = "";
+  } else if (Notification.permission === "granted") {
+    try {
+      if (await deviceSubscribed()) return;
+    } catch {
+      // Offer setup again if this browser could not read the previous subscription.
+    }
+  }
+  if (!anchor?.isConnected || sessionStorage.getItem(key)) return;
+  sessionStorage.setItem(key, "shown");
+  anchor.insertAdjacentHTML(
+    "afterend",
+    '<aside class="orderAlerts" aria-label="Order alerts">' +
+      icon("bell") +
+      "<div><b>Order alerts</b><small>" +
+      description +
+      '</small><small role="status"></small></div>' +
+      action +
+      btn(
+        action ? "Not now" : "Dismiss",
+        "this.closest('aside').remove()",
+        "link",
+      ) +
+      "</aside>",
+  );
+}
+
 async function deviceControls() {
   const target = $("#deviceControl");
   if (!target) return;
@@ -409,18 +486,15 @@ async function deviceControls() {
   const permission = Notification.permission;
   let subscribed = false;
   try {
-    const reg = await navigator.serviceWorker.getRegistration("./");
-    if (reg?.scope === new URL("./", location.href).href && reg.pushManager) {
-      const sub = await reg.pushManager.getSubscription();
-      if (sub && matchesPushKey(sub))
-        subscribed =
-          data.deviceIds?.includes(await subscriptionId(sub)) ?? false;
-    }
+    subscribed = await deviceSubscribed();
   } catch {}
   if (!target.isConnected) return;
   const enabled = subscribed && permission === "granted";
   target.innerHTML =
-    "<h2>Test notifications on this device</h2><p>Browser permission · <b>" +
+    (portal === "shop"
+      ? "<h2>Order alerts on this device</h2>"
+      : "<h2>Test notifications on this device</h2>") +
+    "<p>Browser permission · <b>" +
     { granted: "Allowed", denied: "Blocked", default: "Not requested" }[
       permission
     ] +
@@ -429,14 +503,18 @@ async function deviceControls() {
     "</p>" +
     (permission === "denied"
       ? "<p>Allow notifications in this site’s browser settings, then refresh.</p>"
-      : btn("Test this device", "testLocalAlert(this)", "outline")) +
-    ((data.pushKey && "PushManager" in window) || enabled
-      ? btn(
-          enabled ? "Turn off device alerts" : "Allow device alerts",
-          "toggleDevice(" + !enabled + ",this)",
-          "outline",
-        )
-      : "<small>Push alerts are unavailable or disabled for this panel.</small>") +
+      : portal === "shop"
+        ? ""
+        : btn("Test this device", "testLocalAlert(this)", "outline")) +
+    (permission === "denied"
+      ? ""
+      : (data.pushKey && "PushManager" in window) || enabled
+        ? btn(
+            enabled ? "Turn off device alerts" : "Allow device alerts",
+            "toggleDevice(" + !enabled + ",this)",
+            "outline",
+          )
+        : "<small>Push alerts are unavailable or disabled for this panel.</small>") +
     '<p role="status"></p>';
 }
 async function notificationWorker() {
@@ -461,6 +539,7 @@ async function notificationWorker() {
   return reg;
 }
 async function testLocalAlert(button) {
+  if (portal === "shop") return;
   const target = button.closest("#deviceControl");
   button.disabled = true;
   let note;
@@ -472,8 +551,7 @@ async function testLocalAlert(button) {
       throw Error("Notifications were not allowed.");
     const reg = await notificationWorker();
     await reg.showNotification(
-      "Test · " +
-        { owner: "Owner", delivery: "Driver", shop: "Customer" }[portal],
+      "Test · " + { owner: "Owner", delivery: "Driver" }[portal],
       { body: "Notifications work on this device.", tag: "test-" + portal },
     );
     note =
@@ -486,18 +564,27 @@ async function testLocalAlert(button) {
     target.querySelector('[role="status"]').textContent = note;
 }
 async function toggleDevice(enable, button) {
-  const target = button.closest("#deviceControl");
+  const target = button.closest("#deviceControl, .orderAlerts");
   const status = target.querySelector('[role="status"]');
   button.disabled = true;
   let stage = "Browser permission";
   status.textContent = "Checking notification permission…";
   try {
-    if (
-      enable &&
-      Notification.permission !== "granted" &&
-      (await Notification.requestPermission()) !== "granted"
-    )
-      throw Error("Allow notifications in your browser settings.");
+    if (enable && Notification.permission !== "granted") {
+      const choice = await Notification.requestPermission();
+      if (choice !== "granted") {
+        if (target.matches(".orderAlerts")) {
+          target.remove();
+          if (choice === "denied") {
+            sessionStorage.removeItem(alertPromptKey());
+            await offerOrderAlerts();
+          }
+        } else {
+          await deviceControls();
+        }
+        return;
+      }
+    }
     stage = "Notification worker";
     const reg = await notificationWorker();
     stage = "Browser push subscription";
@@ -538,6 +625,13 @@ async function toggleDevice(enable, button) {
           devices: data.deviceIds.length,
         });
       if ($("#pushTests")) $("#pushTests").innerHTML = pushTestPanel();
+    }
+    if (target.matches(".orderAlerts")) {
+      target.innerHTML =
+        icon("bell") +
+        '<b role="status">Order alerts are on for this device.</b>';
+      setTimeout(() => target.remove(), 3500);
+      return;
     }
     await deviceControls();
     const result = target.querySelector('[role="status"]');

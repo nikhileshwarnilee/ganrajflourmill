@@ -31,7 +31,7 @@ During a delivery the browser can request location permission. Sharing runs whil
 
 ## Testing notifications
 
-In Order notifications, enable the desired panel switches and save. On the receiving device open Notifications, or Alerts for drivers. Test this device checks browser permission and sends a local notification. Allow device alerts registers the device for push. Refresh the owner's notification settings, select a subscribed account under Test push delivery and send a test. A service acceptance still needs confirmation on the recipient's device. Tests appear in the inbox and do not create orders.
+In Order notifications, enable the desired panel switches and save. On the receiving device open Notifications, or Alerts for drivers. After customer sign-in or registration, the website and installed app offer alerts if the current device is not subscribed. Customers can defer this and enable alerts later in My orders → Notifications. Only owners and drivers see Test this device, which checks browser permission and sends a local notification. Allow device alerts registers the device for push. Refresh the owner's notification settings, select a subscribed account under Test push delivery and send a test. A service acceptance still needs confirmation on the recipient's device. Tests appear in the inbox and do not create orders.
 
 ## Removing a driver
 

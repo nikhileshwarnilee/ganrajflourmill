@@ -219,6 +219,7 @@ function render() {
       ? pages[route]()
       : empty("Page unavailable", href("", "Go home", "primary")));
   if (!driver && route === "invoice") showInvoice();
+  if (portal === "shop") offerOrderAlerts();
   if (route === "order" && user) readOrderUpdates(id);
   if (["notices", "noticeSettings"].includes(route)) deviceControls();
   if (owner) relatedNavigation();
@@ -389,6 +390,11 @@ document.onsubmit = async (e) => {
     if (a === "verify" && signed() && route === "account") to = "account";
     if (!to) {
       await loadState();
+      if (
+        user?.role === "customer" &&
+        ["login", "register", "setup"].includes(a)
+      )
+        sessionStorage.removeItem(alertPromptKey());
       to = staff ? "" : id === 1 ? "checkout" : id === 2 ? "orders" : "";
       history.replaceState(null, "", "#" + to);
       render();
