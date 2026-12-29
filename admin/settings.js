@@ -80,7 +80,7 @@ const settingGroups = [
         "noticeSettings",
         "bell",
         "Order notifications",
-        "Customer and owner inbox, email and device alerts",
+        "Customer, owner and driver alerts · Test notifications",
         "push reminders notifications",
       ],
       [

@@ -44,6 +44,7 @@ function staffSymbol() {
       team: "team",
       payments: "wallet",
       addDriver: "team",
+      editDriver: "team",
       deleteDriver: "team",
       receipt: "wallet",
       smtp: "settings",
@@ -99,6 +100,7 @@ function sidebar() {
       block: "customers",
       remove: "products",
       addDriver: "settings",
+      editDriver: "settings",
       deleteDriver: "settings",
     }[route] || route;
   if (owner && settingPages.has(route)) section = "settings";

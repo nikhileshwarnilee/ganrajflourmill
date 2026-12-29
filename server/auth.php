@@ -237,6 +237,7 @@ function signInUser($user)
     $_SESSION = [
         "token" => bin2hex(random_bytes(24)),
         "uid" => $user["id"],
+        "driverEmail" => $user["email"] ?? null,
         "loginStamp" => hash("sha256", $user["pass"]),
     ];
     send();
@@ -313,7 +314,7 @@ function finishAuth($p, $verified)
             check(false, "Start again to continue.");
         }
     }
-    $user = one("SELECT id,pass FROM users WHERE id=?", $id);
+    $user = one("SELECT id,pass,email FROM users WHERE id=?", $id);
     $db->commit();
     if ($action === "reset") {
         send(["done" => "reset"]);

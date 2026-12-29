@@ -67,6 +67,13 @@ function checkDriver($rider)
 function saveWork($o, $lines, $rider)
 {
     $stage = workStatus($o, $lines, deliveryOptions()["dispatch"]);
+    if (
+        $rider &&
+        $stage === "Ready" &&
+        ($o["rider"] != $rider || $o["status"] !== "Ready")
+    ) {
+        driverAlert($rider, "Order #" . $o["id"] . " ready for pickup");
+    }
     timedStage($o, $stage);
     query(
         "UPDATE orders SET work=?,status=?,rider=?,split_ok=? WHERE id=?",

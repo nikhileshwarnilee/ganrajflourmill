@@ -313,6 +313,8 @@ try {
         ($me["role"] === "guest"
             ? empty($_SESSION["storeGuest"])
             : !$me["email"] ||
+                ($me["role"] === "delivery" &&
+                    ($_SESSION["driverEmail"] ?? "") !== $me["email"]) ||
                 ($_SESSION["loginStamp"] ?? "") !== hash("sha256", $me["pass"]))
     ) {
         unset($_SESSION["uid"]);
@@ -941,6 +943,12 @@ try {
         $db->commit();
         send();
     }
+    if ($a === "editDriver") {
+        editDriver($id);
+    }
+    if ($a === "reassignAll") {
+        transferDriverOrders($id);
+    }
     if ($a === "deleteDriver") {
         $db->beginTransaction();
         check(
@@ -966,6 +974,7 @@ try {
             $id,
         );
         query("DELETE FROM driver_location WHERE rider=?", $id);
+        query("DELETE FROM shop_devices WHERE user_id=?", $id);
         query(
             "UPDATE settings SET data='0' WHERE id=6 AND data=?",
             (string) $id,

@@ -163,7 +163,7 @@ function watchDrivers() {
         (rows
           .map((v) => {
             const point = v.latitude + "," + v.longitude;
-            return `<div class="line"><div><b>${esc(v.name)}</b><small>${esc(point)} · ±${v.accuracy} m</small><small>Updated ${v.age}s ago · ${esc(v.recorded)}</small></div><a class="outline" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/?mlat=${v.latitude}&mlon=${v.longitude}#map=16/${v.latitude}/${v.longitude}">View map</a></div>`;
+            return `<div class="line"><div><b>${esc(v.name)}</b><small>${esc(point)} · ±${v.accuracy} m</small><small>Updated ${v.age}s ago · ${esc(v.recorded)}</small></div><a class="outline" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(point)}">Google Maps</a></div>`;
           })
           .join("") || "<small>No recent locations shared.</small>") +
         "</div>";

@@ -3,15 +3,23 @@ self.addEventListener("push", (event) => {
   const owner = self.ownerPanel;
   event.waitUntil(
     self.registration.showNotification(
-      owner ? "Store activity" : "Order update",
+      self.deliveryPanel
+        ? "Delivery update"
+        : owner
+          ? "Store activity"
+          : "Order update",
       {
-        body: owner
-          ? "Open owner notifications for the latest activity."
-          : "Open the shop to see your latest order updates.",
-        icon: new URL(
-          (owner ? "../" : "./") + "frontend/shop-192.png",
-          self.registration.scope,
-        ).href,
+        body: self.deliveryPanel
+          ? "Open the delivery app to see your assignments."
+          : owner
+            ? "Open owner notifications for the latest activity."
+            : "Open the shop to see your latest order updates.",
+        icon: self.deliveryPanel
+          ? new URL("./driver-192.png", self.registration.scope).href
+          : new URL(
+              (owner ? "../" : "./") + "frontend/shop-192.png",
+              self.registration.scope,
+            ).href,
         tag: "shop-" + self.registration.scope,
       },
     ),

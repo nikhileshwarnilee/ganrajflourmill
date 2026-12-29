@@ -192,8 +192,8 @@ function render() {
       ? pages[route]()
       : empty("Page unavailable", href("", "Go home", "primary")));
   if (!driver && route === "invoice") showInvoice();
-  if (!driver && route === "order" && user) readOrderUpdates(id);
-  if (!driver && route === "notices") deviceControls();
+  if (route === "order" && user) readOrderUpdates(id);
+  if (["notices", "noticeSettings"].includes(route)) deviceControls();
   if (owner) relatedNavigation();
   if (owner && route === "performance") renderReport();
   if (owner && route === "timingSettings") previewTiming();
@@ -226,6 +226,7 @@ window.onhashchange = () => {
       "issues",
       "cancelPolicy",
       "notices",
+      "noticeSettings",
       "reports",
       "performance",
       "timingSettings",
@@ -245,7 +246,7 @@ window.onhashchange = () => {
 };
 async function logout() {
   if (driver) stopSharing();
-  else await detachDevice();
+  await detachDevice();
   await api("logout");
   term = cat = "";
   await refresh("");
@@ -316,6 +317,7 @@ document.onsubmit = async (e) => {
         "dispatch",
         "Delivery confirmed for #" + params.get("id"),
       );
+    if (r.moved) return await refresh("team", r.moved + " orders reassigned.");
     if (r.setup) return accessStep("setup");
     if (r.verify) return accessStep("verify", r.verify, r.purpose);
     if (r.done === "smtp")
@@ -347,6 +349,7 @@ document.onsubmit = async (e) => {
       rider: "team",
       defaultDriver: "team",
       deleteDriver: "team",
+      editDriver: "team",
       account: "account",
       policies: "policies",
       appearance: "appearance",

@@ -21,6 +21,18 @@ If the stored mail configuration becomes unreadable, the app tries PHP mail for 
 
 If hosting mail is disabled or delivery fails, restore the original keys from a private backup or ask the host to enable local PHP mail delivery. Do not remove settings rows or import database.sql to fix email. Check payment and push settings separately if their key also changed.
 
+## Managing deliveries
+
+Open Delivery team to edit a driver's name, email or password. Leave the password blank to keep it. Changing email or password signs the driver out and clears saved push subscriptions. Drivers should enable alerts again after signing back in.
+
+Choose another active driver on the current driver's card and click Reassign all. This transfers the open orders together. For trips already underway, hand over the packs first and check the confirmation. Completed runs and cash stay with the original driver. The transfer does not change the default driver. If the list changes before submission, refresh and review it again.
+
+During a delivery the browser can request location permission. Sharing runs while the app is visible and an order is out for delivery. Drivers can stop sharing or resume from Account on an active trip. Dispatch, Delivery team and the order show the latest shared coordinates for up to 90 seconds. Opening Google Maps sends that point to Google.
+
+## Testing notifications
+
+In Order notifications, enable the desired panel switches and save. On the receiving device open Notifications, or Alerts for drivers. Test this device checks browser permission and sends a local notification. Allow device alerts registers the device for push. Refresh the owner's notification settings, select a subscribed account under Test push delivery and send a test. A service acceptance still needs confirmation on the recipient's device. Tests appear in the inbox and do not create orders.
+
 ## Removing a driver
 
 Open Delivery team in Store settings and select Delete. Resolve any open assignments before confirming. The driver loses access and disappears from assignments. Past reports and cash receipts still refer to the original driver. The email stays reserved. Use Disable instead for a temporary break.

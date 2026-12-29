@@ -1,5 +1,6 @@
 const portalLinks = [
   ["dispatch", "truck", "My deliveries"],
+  ["notices", "bell", "Alerts"],
   ["orders", "clock", "History"],
   ["cash", "wallet", "Collections"],
 ];
@@ -7,6 +8,7 @@ const portalLinks = [
 function portalPages() {
   return {
     account,
+    notices,
     routes,
     load: loadPage,
     round: roundPage,

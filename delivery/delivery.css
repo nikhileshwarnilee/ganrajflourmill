@@ -1,7 +1,7 @@
 @media (max-width: 720px) {
   .courier nav {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 2px;
   }
   .courier nav a {
@@ -22,4 +22,21 @@
     padding: 6px 12px;
     font-size: 12px;
   }
+}
+
+.routeLocation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color);
+  margin: 6px 0 12px;
+}
+.routeLocation .link {
+  min-height: 32px;
+  padding: 4px;
+}
+.routeLocation svg {
+  width: 16px;
+  height: 16px;
 }

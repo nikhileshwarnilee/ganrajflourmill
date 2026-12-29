@@ -21,10 +21,44 @@ async function installDriver() {
   await prompt.prompt();
   driverTools();
 }
+const gpsPreference = () =>
+  "delivery-location:" + location.pathname + ":" + user.id;
+let offeredTo = null;
+async function offerSharing() {
+  const key = gpsPreference();
+  if (
+    offeredTo === key ||
+    document.hidden ||
+    !isSecureContext ||
+    !navigator.geolocation
+  )
+    return;
+  offeredTo = key;
+  const preference = localStorage.getItem(key);
+  if (preference === "on") return startSharing();
+  if (!preference && navigator.permissions) {
+    try {
+      const access = await navigator.permissions.query({ name: "geolocation" });
+      // A shared browser may already have granted this origin access for another user.
+      if (
+        access.state === "prompt" &&
+        driver &&
+        key === gpsPreference() &&
+        !localStorage.getItem(key)
+      )
+        startSharing();
+    } catch {}
+  }
+}
+function disableSharing() {
+  localStorage.setItem(gpsPreference(), "off");
+  stopSharing();
+}
 function driverTools() {
   const assigned = data.orders.some((o) => o.status === "Out for delivery");
-  if (!assigned && sharing)
-    return stopSharing("Your last delivery is complete.");
+  if (!assigned) offeredTo = null;
+  if (!assigned && sharing) return stopSharing();
+  if (assigned && !sharing) offerSharing();
   $("#driverTools")?.remove();
   const showInstall =
     route === "account" &&
@@ -33,18 +67,26 @@ function driverTools() {
   const install = showInstall
     ? `<details id="installBox"><summary>Install delivery app</summary><p>${!isSecureContext ? "Open the HTTPS site to install." : promptInstall ? btn("Install on this device", "installDriver()") : "On Android, open your browser menu and select Install app or Add to Home screen. On iPhone, open Safari and choose Share → Add to Home Screen."}</p></details>`
     : "";
-  const showGPS =
-    sharing || (assigned && ["dispatch", "order", "round"].includes(route));
-  const gps = showGPS
-    ? `${sharing || gpsNote ? "" : '<details class="gpsOptions"><summary>' + icon("pin") + "Share location with owner</summary>"}<div class="gps"><div><b>${sharing ? "Sharing with the owner" : "Share delivery location"}</b><small id="gpsNote" role="status">${esc(gpsNote || "Optional. Only your latest point is shown to the owner while delivering. Keep this app visible. Updates expire after 90 seconds.")}</small></div>${sharing ? btn("Stop sharing", "stopSharing()", "outline") : btn(icon("pin") + "Share location", "startSharing()")}</div>${sharing || gpsNote ? "" : "</details>"}`
-    : "";
+  const gps =
+    assigned &&
+    (sharing || route === "account" || !localStorage.getItem(gpsPreference()))
+      ? '<div class="routeLocation">' +
+        icon("pin") +
+        (sharing
+          ? '<span id="gpsNote" role="status">' +
+            esc(gpsNote) +
+            "</span>" +
+            btn("Stop", "disableSharing()", "link")
+          : btn("Share trip location with owner", "startSharing()", "link")) +
+        "</div>"
+      : "";
   if (install || gps)
     ($(".head") || $("#message")).insertAdjacentHTML(
       "afterend",
       '<section id="driverTools">' + gps + install + "</section>",
     );
 }
-function stopSharing(reason = "Location sharing stopped.") {
+function stopSharing(reason = "") {
   const active = sharing;
   sharing = false;
   generation++;
@@ -59,16 +101,26 @@ function stopSharing(reason = "Location sharing stopped.") {
       keepalive: true,
     }).catch(() => {});
   }
-  if (driver) driverTools();
+  if (driver) {
+    driverTools();
+    if (reason && route === "account") message(reason, true);
+  }
 }
 function startSharing() {
   if (!isSecureContext || !navigator.geolocation)
     return stopSharing(
       "Location requires HTTPS or localhost and a supported browser.",
     );
-  if (sharing || document.hidden) return;
+  if (
+    sharing ||
+    document.hidden ||
+    !driver ||
+    !data.orders.some((o) => o.status === "Out for delivery")
+  )
+    return;
+  offeredTo = gpsPreference();
   sharing = true;
-  gpsNote = "Waiting for location permission…";
+  gpsNote = "Share trip location with owner?";
   driverTools();
   const session = ++generation;
   const tick = () => {
@@ -80,12 +132,8 @@ function startSharing() {
         try {
           await api("position", { lat, lon, accuracy: Math.round(accuracy) });
           if (session !== generation) return;
-          gpsNote =
-            "Updated " +
-            new Date().toLocaleTimeString("en-IN") +
-            " · ±" +
-            Math.round(accuracy) +
-            " m. Keep the app visible.";
+          localStorage.setItem(gpsPreference(), "on");
+          gpsNote = "Trip location shared with owner";
           if ($("#gpsNote")) $("#gpsNote").textContent = gpsNote;
           timerId = setTimeout(tick, 20000);
         } catch {
@@ -96,27 +144,37 @@ function startSharing() {
         }
       },
       (e) => {
-        if (session === generation)
-          stopSharing(
-            e.code === 1
-              ? "Location access denied. You can allow it in browser settings."
-              : "Position unavailable. Try again outdoors.",
-          );
+        if (session !== generation) return;
+        if (e.code === 1) localStorage.setItem(gpsPreference(), "off");
+        stopSharing(
+          e.code === 1
+            ? "Location blocked. Allow it in browser settings."
+            : "Location unavailable.",
+        );
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
     );
   };
   tick();
 }
+function resumeTripSharing() {
+  if (
+    !document.hidden &&
+    typeof driver !== "undefined" &&
+    driver &&
+    localStorage.getItem(gpsPreference()) === "on"
+  )
+    startSharing();
+}
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && sharing)
-    stopSharing(
-      "Sharing stopped because the app was hidden. Tap Share location to resume.",
-    );
+  if (document.hidden && sharing) stopSharing();
+  else resumeTripSharing();
 });
 window.addEventListener("pagehide", () => {
   if (sharing) stopSharing();
 });
+window.addEventListener("pageshow", resumeTripSharing);
+window.addEventListener("online", resumeTripSharing);
 window.addEventListener("offline", () => {
-  if (sharing) stopSharing("Offline. Reconnect to share your location.");
+  if (sharing) stopSharing();
 });

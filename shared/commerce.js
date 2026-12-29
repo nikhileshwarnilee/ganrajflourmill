@@ -94,15 +94,80 @@ function noticeSettings() {
         panel(
           "Device notifications",
           `<p>Enable the channels here, then open Notifications and allow alerts on each device. Requires HTTPS or localhost. Device alerts use a private reminder to open the inbox.</p>
- ${tick("customerPush", "Allow customer device alerts")}${tick("ownerPush", "Allow owner device alerts")}`,
+ ${tick("customerPush", "Allow customer device alerts")}${tick("ownerPush", "Allow owner device alerts")}${tick("deliveryPush", "Allow driver assignment alerts")}`,
         ),
       "Save notification settings",
+    ) +
+    '<section class="panel" id="deviceControl"></section>' +
+    panel(
+      "Test push delivery",
+      "<p>Save the switches above, then open Notifications or Alerts on each device and allow alerts. Only that device can check its browser permission. Select one subscribed account to send a test.</p>" +
+        [
+          ["owner", "Owner"],
+          ["delivery", "Driver"],
+          ["customer", "Customer"],
+        ]
+          .map(([role, label]) => {
+            const targets = data.pushTargets.filter((t) => t.role === role);
+            return (
+              '<div class="pushTest"><b>' +
+              label +
+              "</b>" +
+              (!c[role + "Push"]
+                ? "<small>Disabled</small>"
+                : !targets.length
+                  ? "<small>No subscribed devices</small>"
+                  : '<select aria-label="' +
+                    label +
+                    ' test recipient"><option value="">Choose account</option>' +
+                    targets
+                      .map(
+                        (t) =>
+                          '<option value="' +
+                          t.id +
+                          '">' +
+                          esc(t.name) +
+                          " #" +
+                          t.id +
+                          " · " +
+                          t.devices +
+                          " device(s)</option>",
+                      )
+                      .join("") +
+                    "</select>" +
+                    btn("Send test", "testPush(this)", "outline")) +
+              '<small role="status"></small></div>'
+            );
+          })
+          .join(""),
     ) +
     panel(
       "Outgoing notifications",
       `<p>${data.queue.pending - data.queue.failed} queued · ${data.queue.failed} failed after five attempts</p><p>Pending jobs retry when another alert is sent or the scheduled worker runs.</p>${data.queue.failed ? btn("Retry failed alerts", "retryNotices()", "outline") : ""}`,
     )
   );
+}
+async function testPush(button) {
+  const row = button.closest(".pushTest"),
+    result = row.querySelector('[role="status"]'),
+    id = row.querySelector("select").value;
+  if (!id) {
+    result.textContent = "Choose the account to test.";
+    return;
+  }
+  button.disabled = true;
+  result.textContent = "Sending…";
+  try {
+    const r = await api("testPush", { id });
+    result.textContent =
+      "Push service accepted " +
+      r.accepted +
+      " device(s). Check the selected device for an alert.";
+  } catch (e) {
+    result.textContent = e.message;
+  } finally {
+    button.disabled = false;
+  }
 }
 async function retryNotices() {
   await api("retryNotices");
@@ -231,11 +296,12 @@ function notices() {
       href("login", "Sign in", "primary"),
     );
   return (
-    back(owner ? "overview" : "orders", owner ? "Overview" : "My orders") +
+    back(
+      owner ? "overview" : driver ? "dispatch" : "orders",
+      owner ? "Overview" : driver ? "My deliveries" : "My orders",
+    ) +
     head("Notifications", btn("Refresh", "refresh()", "outline")) +
-    (data.pushKey
-      ? '<section class="panel" id="deviceControl"></section>'
-      : "") +
+    '<section class="panel" id="deviceControl"></section>' +
     '<div id="noticeRows">' +
     noticeRows() +
     "</div>"
@@ -250,7 +316,11 @@ function noticeRows() {
         box.rows
           .map((n) =>
             href(
-              "order/" + n.order_id,
+              n.order_id
+                ? "order/" + n.order_id
+                : driver
+                  ? "dispatch"
+                  : "notices",
               `<span><b>${n.seen ? "" : "● "}${esc(n.title)}</b><span>${esc(n.body)}</span><small>${esc(n.created)} IST</small></span>${icon("arrow")}`,
               "noticeRow" + (n.seen ? "" : " unread"),
             ),
@@ -272,7 +342,7 @@ async function markAlerts() {
   applyInbox(await api("readAlerts", { id: data.inbox.rows[0].id }));
 }
 async function pollAlerts() {
-  if (!user || !data?.inbox || document.hidden || portal === "delivery") return;
+  if (!user || !data?.inbox || document.hidden) return;
   const original = data;
   try {
     const box = await api("inbox");
@@ -293,25 +363,97 @@ async function deviceControls() {
   if (
     !window.isSecureContext ||
     !("serviceWorker" in navigator) ||
-    !("PushManager" in window) ||
     !("Notification" in window)
   ) {
     target.textContent =
       "Device alerts need a supported browser and HTTPS. On iPhone, open the installed shop app.";
     return;
   }
-  const enabled =
-    localStorage.getItem(deviceKey()) === String(user.id) &&
-    Notification.permission === "granted";
-  target.innerHTML = `<h2>Alerts on this device</h2><p>Get a reminder when new order updates arrive. Only enable on a personal device.</p>${btn(enabled ? "Turn off device alerts" : "Allow device alerts", "toggleDevice(" + !enabled + ",this)", "outline")}`;
+  const permission = Notification.permission;
+  let subscribed = false;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration("./");
+    if (reg?.scope === new URL("./", location.href).href && reg.pushManager) {
+      const sub = await reg.pushManager.getSubscription();
+      if (sub)
+        subscribed = (await api("deviceStatus", { endpoint: sub.endpoint }))
+          .subscribed;
+    }
+  } catch {}
+  if (!target.isConnected) return;
+  const enabled = subscribed && permission === "granted";
+  target.innerHTML =
+    "<h2>Test notifications on this device</h2><p>Browser permission · <b>" +
+    { granted: "Allowed", denied: "Blocked", default: "Not requested" }[
+      permission
+    ] +
+    "</b> · Push alerts " +
+    (enabled && data.pushKey ? "subscribed" : "off") +
+    "</p>" +
+    (permission === "denied"
+      ? "<p>Allow notifications in this site’s browser settings, then refresh.</p>"
+      : btn("Test this device", "testLocalAlert(this)", "outline")) +
+    ((data.pushKey && "PushManager" in window) || enabled
+      ? btn(
+          enabled ? "Turn off device alerts" : "Allow device alerts",
+          "toggleDevice(" + !enabled + ",this)",
+          "outline",
+        )
+      : "<small>Push alerts are unavailable or disabled for this panel.</small>") +
+    '<p role="status"></p>';
+}
+async function notificationWorker() {
+  const reg = await navigator.serviceWorker.register("./sw.js");
+  if (!reg.active) {
+    await new Promise((resolve, reject) => {
+      const worker = reg.installing || reg.waiting;
+      const timer = setTimeout(
+        () => reject(Error("Notification worker is starting. Try again.")),
+        8000,
+      );
+      const ready = () => {
+        if (reg.active) {
+          clearTimeout(timer);
+          resolve();
+        }
+      };
+      worker?.addEventListener("statechange", ready);
+      ready();
+    });
+  }
+  return reg;
+}
+async function testLocalAlert(button) {
+  const target = button.closest("#deviceControl");
+  button.disabled = true;
+  let note;
+  try {
+    if (
+      Notification.permission !== "granted" &&
+      (await Notification.requestPermission()) !== "granted"
+    )
+      throw Error("Notifications were not allowed.");
+    const reg = await notificationWorker();
+    await reg.showNotification(
+      "Test · " +
+        { owner: "Owner", delivery: "Driver", shop: "Customer" }[portal],
+      { body: "Notifications work on this device.", tag: "test-" + portal },
+    );
+    note =
+      "Local test sent. Check your device notifications. This does not enable push alerts.";
+  } catch (e) {
+    note = e.message || "Notification test failed.";
+  }
+  await deviceControls();
+  if (target.isConnected && target.querySelector('[role="status"]'))
+    target.querySelector('[role="status"]').textContent = note;
 }
 async function toggleDevice(enable, button) {
   button.disabled = true;
   try {
     if (enable && (await Notification.requestPermission()) !== "granted")
       throw Error("Allow notifications in your browser settings.");
-    const reg = await navigator.serviceWorker.register("./sw.js");
-    await navigator.serviceWorker.ready;
+    const reg = await notificationWorker();
     let sub = await reg.pushManager.getSubscription();
     if (enable) {
       if (!sub)
@@ -328,7 +470,8 @@ async function toggleDevice(enable, button) {
       }
       localStorage.removeItem(deviceKey());
     }
-    deviceControls();
+    if (route === "noticeSettings") await refresh("noticeSettings");
+    else await deviceControls();
   } catch (e) {
     message(e.message || "Device alerts unavailable.", true);
   } finally {
@@ -339,6 +482,7 @@ async function detachDevice() {
   if (!localStorage.getItem(deviceKey())) return;
   try {
     const reg = await navigator.serviceWorker.getRegistration("./");
+    if (reg?.scope !== new URL("./", location.href).href) return;
     const sub = await reg?.pushManager.getSubscription();
     if (sub) {
       await api("unsubscribe", { endpoint: sub.endpoint });

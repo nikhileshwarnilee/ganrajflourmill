@@ -50,6 +50,7 @@ function portalPages() {
     payments,
     team,
     addDriver,
+    editDriver,
     deleteDriver,
     customers,
     block,
@@ -63,6 +64,7 @@ function dispatch() {
     '<div class="tools">' +
     href("routes", icon("pin") + "Assign by area", "primary") +
     href("round", icon("truck") + "Track routes", "outline") +
+    href("team", icon("team") + "Reassign all", "outline") +
     "</div>" +
     activeSummary() +
     dispatchBoard()
@@ -166,7 +168,101 @@ function team() {
         "Save default driver",
       ),
     ) +
-    `<div class="panel">${data.riders.map((r) => `<div class="line"><div><b>${esc(r.name)}</b> ${data.defaultRider === r.id ? badge("Default") : ""}<small>${esc(r.email)}</small></div><span>${driverAssignments(r.id).length} active</span>${badge(r.active ? "Active" : "Disabled")}${btn(r.active ? "Disable" : "Enable", "toggleDriver(" + r.id + ")", "outline")}${href("deleteDriver/" + r.id, "Delete", "danger")}</div>`).join("") || empty("No delivery staff yet")}</div>`
+    (data.riders.map(driverCard).join("") || empty("No delivery staff yet"))
+  );
+}
+function driverCard(r) {
+  const orders = data.orders.filter(
+    (o) =>
+      o.rider === r.id &&
+      (live(o) ||
+        ["Scheduled", "Cancellation requested", "Delivery failed"].includes(
+          o.status,
+        )),
+  );
+  const transit = orders.filter((o) => o.status === "Out for delivery");
+  const other = data.riders.filter((d) => d.active && d.email && d.id !== r.id);
+  const batch = orders.map((o) => [
+    o.id,
+    o.status,
+    o.case_version,
+    o.door_at,
+    o.run_no,
+  ]);
+  return (
+    '<section class="panel driverCard"><div class="line"><div><b>' +
+    esc(r.name) +
+    "</b> " +
+    (data.defaultRider === r.id ? badge("Default") : "") +
+    "<small>" +
+    esc(r.email || "Awaiting setup") +
+    "</small></div>" +
+    badge(r.active ? "Active" : "Disabled") +
+    href("editDriver/" + r.id, "Edit", "outline") +
+    btn(
+      r.active ? "Disable" : "Enable",
+      "toggleDriver(" + r.id + ")",
+      "outline",
+    ) +
+    href("deleteDriver/" + r.id, "Delete", "danger") +
+    "</div>" +
+    (orders.length
+      ? "<details><summary>" +
+        orders.length +
+        " open · " +
+        transit.length +
+        " on the road</summary>" +
+        orderRows(orders) +
+        "</details>" +
+        (other.length
+          ? form(
+              "reassignAll",
+              hidden("id", r.id) +
+                hidden("batch", JSON.stringify(batch)) +
+                '<label>Transfer all open orders to<select name="target" required><option value="">Choose driver</option>' +
+                other
+                  .map(
+                    (d) =>
+                      '<option value="' +
+                      d.id +
+                      '">' +
+                      esc(d.name) +
+                      " · " +
+                      esc(d.email) +
+                      "</option>",
+                  )
+                  .join("") +
+                "</select></label>" +
+                (transit.length
+                  ? '<label><input type="checkbox" name="handover" required> I handed over the collected packs for ' +
+                    transit.map((o) => "#" + o.id).join(", ") +
+                    ". They will appear in the new driver’s vehicle.</label>"
+                  : ""),
+              "Reassign all (" + orders.length + ")",
+            )
+          : "<small>Add or enable another driver to transfer these orders.</small>")
+      : "<small>No open orders</small>") +
+    "</section>"
+  );
+}
+function editDriver() {
+  const r = data.riders.find((d) => d.id === id);
+  return (
+    back("team", "Delivery team") +
+    (r
+      ? panel(
+          "Edit driver",
+          form(
+            "editDriver",
+            hidden("id", id) +
+              input("name", "Full name", "text", r.name) +
+              input("email", "Email address", "email", r.email || "") +
+              newPassField(!r.email) +
+              "<small>Changing email or password signs the driver out. A new email needs verification for email alerts.</small>",
+            "Save driver",
+          ),
+        )
+      : empty("Driver no longer on the team"))
   );
 }
 function driverAssignments(driverId) {

@@ -177,3 +177,36 @@
     break-inside: avoid;
   }
 }
+
+.pushTest,
+.driverCard form {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.pushTest b {
+  min-width: 90px;
+}
+.pushTest select,
+.driverCard form label {
+  flex: 1 1 230px;
+  min-width: 0;
+}
+.driverCard .line {
+  flex-wrap: wrap;
+}
+.driverCard summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: var(--color);
+  font-weight: 700;
+}
+.pushTest [role="status"]:not(:empty) {
+  width: 100%;
+}
+#deviceControl button {
+  margin: 4px;
+}

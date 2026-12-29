@@ -179,6 +179,7 @@ function noticeOptions()
         "ownerMail" => false,
         "customerPush" => false,
         "ownerPush" => false,
+        "deliveryPush" => false,
     ]);
 }
 function saveNoticeOptions()
@@ -193,11 +194,34 @@ function saveNoticeOptions()
             $next[$who . $mode] = isset($_POST[$who . $mode]);
         }
     }
-    if ($next["customerPush"] || $next["ownerPush"]) {
+    $next["deliveryPush"] = isset($_POST["deliveryPush"]);
+    if ($next["customerPush"] || $next["ownerPush"] || $next["deliveryPush"]) {
         ensurePushKeys($me["email"]);
     }
     writeCommerceOption(10, $next);
     send();
+}
+function driverAlert($id, $title)
+{
+    if (!$id) {
+        return;
+    }
+    query(
+        "INSERT INTO shop_alerts(user_id,order_id,topic,title,body,created) VALUES(?,0,'assignment',?,'Open My deliveries for your current list.',NOW())",
+        $id,
+        $title,
+    );
+    $alert = (int) $GLOBALS["db"]->lastInsertId();
+    if (
+        noticeOptions()["deliveryPush"] &&
+        one("SELECT device FROM shop_devices WHERE user_id=?", $id)
+    ) {
+        query(
+            "INSERT INTO shop_outbox(alert_id,channel,next_try) VALUES(?,'Push',NOW())",
+            $alert,
+        );
+        $GLOBALS["wakeQueue"] = true;
+    }
 }
 function notifyOrder($id, $topic, $title, $extra = "", $only = null)
 {
@@ -359,6 +383,7 @@ function sendDevicePush($user)
     require_once __DIR__ . "/../mailer/php-jwt/src/JWT.php";
     $keys = pushKeys();
     $failed = false;
+    $accepted = 0;
     foreach (
         query("SELECT * FROM shop_devices WHERE user_id=?", $user)->fetchAll()
         as $device
@@ -393,9 +418,12 @@ function sendDevicePush($user)
             query("DELETE FROM shop_devices WHERE device=?", $device["device"]);
         } elseif ($code < 200 || $code >= 300) {
             $failed = true;
+        } else {
+            $accepted++;
         }
     }
     check(!$failed, "Push service unavailable.");
+    return $accepted;
 }
 function drainNotices($limit = 8)
 {
@@ -415,15 +443,22 @@ function drainNotices($limit = 8)
             continue;
         }
         try {
-            $who = $j["role"] === "owner" ? "owner" : "customer";
+            $who = in_array($j["role"], ["owner", "delivery"])
+                ? $j["role"]
+                : "customer";
             if (
                 $j["active"] &&
                 $prefs[$who . $j["channel"]] &&
-                in_array($j["topic"], $prefs[$who], true)
+                ($who === "delivery"
+                    ? $j["topic"] === "assignment"
+                    : in_array($j["topic"], $prefs[$who], true))
             ) {
                 if ($j["channel"] === "Mail" && $j["verified"] && $j["email"]) {
                     $smtp = smtpSettings();
-                    check($smtp && empty($smtp["hostingMail"]), "SMTP unavailable.");
+                    check(
+                        $smtp && empty($smtp["hostingMail"]),
+                        "SMTP unavailable.",
+                    );
                     sendStoreMail(
                         $smtp,
                         $j["email"],
@@ -463,9 +498,6 @@ function inbox($user)
 }
 function commerceState($owner, $uid, $role)
 {
-    if ($role === "delivery") {
-        return [];
-    }
     $settings = noticeOptions();
     $result = [
         "invoices" => [],
@@ -474,14 +506,25 @@ function commerceState($owner, $uid, $role)
     ];
     if ($uid) {
         $result["inbox"] = inbox($uid);
-        if ($owner || invoiceOptions()["customerAccess"] !== "off") {
+        if (
+            $role !== "delivery" &&
+            ($owner || invoiceOptions()["customerAccess"] !== "off")
+        ) {
             $result["invoices"] = query(
                 "SELECT i.id,i.number,i.order_id,i.run_id,i.issued FROM shop_invoices i JOIN orders o ON o.id=i.order_id WHERE " .
                     ($owner ? "1" : "o.customer=" . (int) $uid) .
                     " ORDER BY i.id DESC",
             )->fetchAll();
         }
-        if ($settings[$owner ? "ownerPush" : "customerPush"]) {
+        if (
+            $settings[
+                $role === "delivery"
+                    ? "deliveryPush"
+                    : ($owner
+                        ? "ownerPush"
+                        : "customerPush")
+            ]
+        ) {
             try {
                 $result["pushKey"] = pushKeys()["public"] ?? "";
             } catch (Throwable $e) {
@@ -492,6 +535,9 @@ function commerceState($owner, $uid, $role)
     if ($owner) {
         $result["invoiceSettings"] = invoiceOptions();
         $result["noticeSettings"] = $settings;
+        $result["pushTargets"] = query(
+            "SELECT u.id,u.name,u.role,COUNT(*) devices FROM shop_devices d JOIN users u ON u.id=d.user_id WHERE u.active=1 AND u.role IN ('owner','delivery','customer') GROUP BY u.id,u.name,u.role ORDER BY u.name",
+        )->fetchAll();
         $result["topics"] = noticeTypes();
         $result["queue"] = one(
             "SELECT COUNT(*) pending,COALESCE(SUM(attempts>=5),0) failed FROM shop_outbox",
@@ -503,6 +549,31 @@ function commerceActions($a, $id)
 {
     global $db, $uid, $owner, $role, $me;
     if ($owner) {
+        if ($a === "testPush") {
+            $target = one(
+                "SELECT role FROM users WHERE id=? AND active=1 AND role IN ('owner','delivery','customer')",
+                $id,
+            );
+            check(
+                $target && noticeOptions()[$target["role"] . "Push"],
+                "Enable and save alerts for this panel first.",
+            );
+            check(
+                one("SELECT device FROM shop_devices WHERE user_id=?", $id),
+                "No subscribed device for this account.",
+            );
+            authLimit("test-push:" . $uid, 12);
+            query(
+                "INSERT INTO shop_alerts(user_id,order_id,topic,title,body,created) VALUES(?,0,'test','Test notification','Your store sent a test. No order has changed.',NOW())",
+                $id,
+            );
+            $accepted = sendDevicePush($id);
+            check(
+                $accepted,
+                "Subscription expired. Enable alerts on the device again.",
+            );
+            send(["accepted" => $accepted]);
+        }
         if ($a === "invoiceSettings") {
             saveInvoiceOptions();
         }
@@ -527,10 +598,11 @@ function commerceActions($a, $id)
             send(["invoice" => $invoice]);
         }
     }
-    if (!$me || $role === "delivery") {
+    if (!$me) {
         return;
     }
     if ($a === "invoice") {
+        check($role !== "delivery");
         $access = invoiceOptions()["customerAccess"];
         check($owner || $access !== "off", "Invoice unavailable.");
         $row = one(
@@ -564,6 +636,15 @@ function commerceActions($a, $id)
         );
         send(inbox($uid));
     }
+    if ($a === "deviceStatus") {
+        send([
+            "subscribed" => (bool) one(
+                "SELECT device FROM shop_devices WHERE device=? AND user_id=?",
+                hash("sha256", field("endpoint", 3000)),
+                $uid,
+            ),
+        ]);
+    }
     if ($a === "subscribe" || $a === "unsubscribe") {
         $url = field("endpoint", 3000);
         pushOrigin($url);
@@ -575,7 +656,15 @@ function commerceActions($a, $id)
                 $uid,
             );
         } else {
-            check(noticeOptions()[$owner ? "ownerPush" : "customerPush"]);
+            check(
+                noticeOptions()[
+                    $role === "delivery"
+                        ? "deliveryPush"
+                        : ($owner
+                            ? "ownerPush"
+                            : "customerPush")
+                ],
+            );
             check(
                 one(
                     "SELECT COUNT(*) n FROM shop_devices WHERE user_id=? AND device<>?",

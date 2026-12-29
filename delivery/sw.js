@@ -1,3 +1,5 @@
+self.deliveryPanel = true;
+importScripts("../shared/push.js");
 // Only cache the static disconnected page. Orders, addresses and session data stay network-only.
 const cacheName = "delivery-offline-" + self.registration.scope + "-1";
 self.addEventListener("install", (event) =>
